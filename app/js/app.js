@@ -186,6 +186,7 @@
     const byPt = {};
     docs.forEach(x => {
       if (x.source === 'galeri') add(x.id, 'Diambil dari galeri, bukan kamera langsung');
+      if (x.source === 'laptop') { add(x.id, 'Diunggah dari laptop, bukan kamera langsung'); return; }
       if (!hasCoord(x)) { add(x.id, 'Tanpa titik GPS'); return; }
       if (p.sta_enabled && x.sta_m != null && hasCoord(p)) {
         const expect = Math.abs(Number(x.sta_m) - (Number(p.sta_start_m) || 0));
@@ -1861,7 +1862,7 @@
     openSheet(title, `
       <div class="lightbox">${x.url ? `<img src="${esc(x.thumb || x.url)}" alt="Foto ${esc(title)}" data-full>` : '<div class="map-off">Foto tampil saat ada sinyal</div>'}</div>
       ${flags && flags.length ? `<div class="note warn">${icon('alert', 20)}<div class="stack tight"><p class="b">Perlu dicek</p>${flags.map(f => `<p class="t14">${esc(f)}</p>`).join('')}</div></div>` : ''}
-      ${x.source === 'galeri' && !(flags && flags.length) ? `<div class="kv"><span class="sec">Asal foto</span><b>Galeri</b></div>` : ''}
+      ${['galeri', 'laptop'].includes(x.source) && !(flags && flags.length) ? `<div class="kv"><span class="sec">Asal foto</span><b>${x.source === 'laptop' ? 'Laptop' : 'Galeri'}</b></div>` : ''}
       ${x.caption ? `<div class="kv"><span class="sec">Keterangan</span><b class="right">${esc(x.caption)}</b></div>` : ''}
       <div class="kv"><span class="sec">Waktu</span><b>${fmtDateTime(x.taken_at)}</b></div>
       ${hasCoord(x) ? `<div class="kv"><span class="sec">Lokasi foto</span><a class="b link-txt mono t14" href="${gmaps(x.lat, x.lng)}" target="_blank" rel="noopener">${coordStr(x.lat, x.lng)}</a></div>` : ''}

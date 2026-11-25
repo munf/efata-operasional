@@ -256,6 +256,13 @@
         forgetPhotos(BUCKET, paths);
       },
       deleteRow: (table, id) => q(sb.from(table).delete().eq('id', id)),
+      updateRow: (table, id, patch) => q(sb.from(table).update(patch).eq('id', id)),
+      // Riwayat perubahan tahap. Sebelum tambahan-dashboard.sql dijalankan tabelnya
+      // belum ada: dianggap kosong supaya halaman lain tetap jalan.
+      async events() {
+        try { return await q(sb.from('project_events').select('*').order('at')); }
+        catch (e) { if (isNetworkError(e)) throw e; return []; }
+      },
       async exec(op) {
         switch (op.type) {
           case 'project.create':
@@ -425,6 +432,24 @@
       M(atap, { name: 'Baja ringan C75', qty: 85, unit: 'batang', needed_stage: 0, status: 'tiba', arrived_at: new Date(Date.now() - 20 * 864e5).toISOString(), arrived_by: 'demo-mandor' });
       return out;
     }
+    // Riwayat tahap contoh: survei → penawaran → berjalan → selesai (→ komplain)
+    function seedEvents(projects) {
+      const out = [];
+      const plus = (iso, d) => new Date(new Date(iso).getTime() + d * 864e5).toISOString();
+      projects.forEach(p => {
+        const path = { penawaran: ['penawaran'], berjalan: ['penawaran', 'berjalan'], selesai: ['penawaran', 'berjalan', 'selesai'], komplain: ['penawaran', 'berjalan', 'selesai', 'komplain'] }[p.status] || [];
+        let prev = 'survei';
+        path.forEach(s => {
+          const at = s === 'penawaran' ? plus(p.created_at, 3)
+            : s === 'berjalan' ? (p.start_date ? p.start_date + 'T08:00:00.000Z' : plus(p.created_at, 7))
+              : s === 'selesai' ? (p.target_date ? p.target_date + 'T16:00:00.000Z' : plus(p.created_at, 30))
+                : plus(p.target_date ? p.target_date + 'T16:00:00.000Z' : p.created_at, 6);
+          out.push({ id: uuid(), project_id: p.id, kind: 'tahap', from_status: prev, to_status: s, at, by: 'demo-admin' });
+          prev = s;
+        });
+      });
+      return out;
+    }
     function load() {
       try {
         const s = localStorage.getItem(KEY);
@@ -432,6 +457,7 @@
           const d = JSON.parse(s);
           let changed = false;
           if (!d.materials) { d.materials = seedMaterials(d.projects || []); changed = true; }
+          if (!d.events) { d.events = seedEvents(d.projects || []); changed = true; }
           // Nama lokasi untuk proyek contoh lama yang belum punya
           const LOC = { 'Pengaspalan jalan dusun Ngaglik': 'Sardonoharjo', 'Talud saluran irigasi Sumberadi': 'Sumberadi', 'Rangka atap baja ringan rumah Bp. Hartono': 'Sardonoharjo', 'Paving area parkir ruko Godean': 'Sidoarum', 'Drainase perumahan Griya Turi': 'Wonokerto', 'Overlay jalan lingkungan Depok': 'Caturtunggal' };
           (d.projects || []).forEach(p => { if (p.location_name === undefined && LOC[p.name]) { p.location_name = LOC[p.name]; changed = true; } });
@@ -446,6 +472,7 @@
       } catch (e) { /* abaikan */ }
       const d = seed();
       d.materials = seedMaterials(d.projects);
+      d.events = seedEvents(d.projects);
       try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* abaikan */ }
       return d;
     }
@@ -462,6 +489,14 @@
     };
     const deny = () => { throw new Error('Akses ditolak untuk peran ini'); };
     const finOk = () => ['admin', 'viewer'].includes(role());
+    const TABLES = { daily_reports: 'reports', payments: 'payments', expenses: 'expenses', project_materials: 'materials', project_photos: 'photos' };
+    // Progres proyek = progres laporan harian terbaru (sama dengan pemicu di database)
+    function syncProgress(pid) {
+      const last = db.reports.filter(x => x.project_id === pid && x.kind === 'harian' && x.progress != null)
+        .sort((a, b) => (b.report_date + b.created_at).localeCompare(a.report_date + a.created_at))[0];
+      const p = db.projects.find(x => x.id === pid);
+      if (p && last) p.progress = last.progress;
+    }
 
     return {
       mode: 'demo',
@@ -508,9 +543,27 @@
       }),
       deleteRow: (table, id) => call(() => {
         if (role() !== 'admin') deny();
-        const t = { daily_reports: 'reports', payments: 'payments', expenses: 'expenses', project_materials: 'materials' }[table];
-        db[t] = (db[t] || []).filter(r => r.id !== id); save();
+        const t = TABLES[table];
+        const row = (db[t] || []).find(r => r.id === id);
+        db[t] = (db[t] || []).filter(r => r.id !== id);
+        if (t === 'expenses') localStorage.removeItem(RC + id);
+        if (t === 'reports' && row) syncProgress(row.project_id);
+        save();
       }),
+      // Mengubah satu baris (sama dengan aturan di database: Admin; material juga Mandor, status saja)
+      updateRow: (table, id, patch) => call(() => {
+        const t = TABLES[table], r = role();
+        if (t === 'materials') {
+          if (!['admin', 'mandor'].includes(r)) deny();
+          if (r === 'mandor' && Object.keys(patch).some(k => !['status', 'arrived_at', 'arrived_by', 'notes'].includes(k))) throw new Error('Mandor hanya boleh mengubah status material');
+        } else if (r !== 'admin') deny();
+        const row = (db[t] || []).find(x => x.id === id);
+        if (!row) throw new Error('Data tidak ditemukan');
+        Object.assign(row, patch, t === 'materials' ? { updated_at: nowIso() } : {});
+        if (t === 'reports') syncProgress(row.project_id);
+        save();
+      }),
+      events: () => call(() => (db.events || []).slice().sort((a, b) => a.at.localeCompare(b.at))),
       async exec(op) {
         await new Promise(r => setTimeout(r, 120));
         if (navigator.onLine === false) throw new NetworkError();
@@ -537,6 +590,9 @@
             if (r !== 'admin') deny();
             const p = db.projects.find(x => x.id === op.id);
             if (!p) throw new Error('Proyek tidak ditemukan');
+            if (op.data && op.data.status && op.data.status !== p.status) {
+              (db.events = db.events || []).push({ id: uuid(), project_id: p.id, kind: 'tahap', from_status: p.status, to_status: op.data.status, at: op.created_at || nowIso(), by: me() });
+            }
             Object.assign(p, op.data || {}, { updated_at: nowIso() });
             if (op.finance) upsertFin(op.id, op.finance);
             break;
@@ -554,9 +610,7 @@
             if (!['admin', 'mandor'].includes(r)) deny();
             if (db.reports.some(x => x.id === op.id)) break;
             db.reports.push(Object.assign({ id: op.id, created_by: me(), created_at: op.created_at || nowIso() }, op.data));
-            if (op.data.kind === 'harian' && op.data.progress != null) {
-              const p = db.projects.find(x => x.id === op.data.project_id); if (p) p.progress = op.data.progress;
-            }
+            syncProgress(op.data.project_id);
             break;
           }
           case 'payment.add': {
@@ -854,9 +908,21 @@
       const { data } = await cached('profiles', () => remote.profiles());
       return data || [];
     },
+    // Riwayat perubahan tahap semua proyek (+ perubahan tahap yang belum terkirim)
+    async events() {
+      const { data, fresh } = await cached('events', () => remote.events());
+      const list = (data || []).slice();
+      for (const op of await myOps()) {
+        if (op.type === 'project.update' && op.data && op.data.status) {
+          list.push({ id: 'op' + op.seq, project_id: op.id, kind: 'tahap', from_status: null, to_status: op.data.status, at: op.created_at, _pending: true });
+        }
+      }
+      return { list, fresh };
+    },
 
     // ---------- tulis (lewat antrean, aman tanpa sinyal)
-    createProject: (data, finance) => enqueue({ type: 'project.create', id: uuid(), data, finance: finance || null }),
+    // Mengembalikan id proyek baru (supaya halaman bisa langsung membukanya)
+    createProject: async (data, finance) => { const id = uuid(); await enqueue({ type: 'project.create', id, data, finance: finance || null }); return id; },
     updateProject: (id, data, finance) => enqueue({ type: 'project.update', id, data, finance: finance || null }),
     addPhoto: (data, blob) => enqueue({ type: 'photo.add', id: uuid(), data, blob }),
     addReport: data => enqueue({ type: 'report.add', id: uuid(), data }),
@@ -870,6 +936,8 @@
     async deleteExpense(x) { await remote.deleteExpense(x); },
     async deletePhoto(ph) { await remote.deletePhoto(ph); },
     async deleteRow(table, id) { await remote.deleteRow(table, id); },
+    // Mengubah data yang sudah tersimpan (butuh internet, seperti menghapus)
+    async updateRow(table, id, patch) { await remote.updateRow(table, id, patch); },
     async updateProfile(id, patch) { await remote.updateProfile(id, patch); },
 
     // ---------- status sinkronisasi

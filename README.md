@@ -9,8 +9,9 @@ proyek. Bisa dipasang di HP seperti aplikasi biasa dan **tetap bisa dipakai tanp
 |---|---|
 | `app/` | Aplikasi HP |
 | `app/js/config.js` | **Tempat mengisi kunci Supabase** (Project URL + kunci publik). Dipakai aplikasi HP **dan** dashboard |
-| `dashboard/` | Dashboard laptop untuk Admin dan Keluarga. Memakai lapisan data `app/js/store.js` yang sama |
+| `dashboard/` | Dashboard laptop: pusat kendali (tambah, ubah, hapus) dan laporan siap cetak. Memakai lapisan data `app/js/store.js` yang sama |
 | `supabase/schema.sql` | Struktur database + aturan hak akses. Dijalankan sekali di Supabase |
+| `supabase/tambahan-dashboard.sql` | Tambahan untuk dashboard kendali penuh (25 Nov 2026). Dijalankan sekali di Supabase yang sudah terpasang |
 | `serve.ps1` | Untuk mencoba aplikasi HP dan dashboard di laptop |
 | `siapkan-upload.ps1` | Menggabungkan `app` + `dashboard` jadi satu folder `upload` untuk hosting |
 | `vercel.json` | Pengaturan Vercel: menyusun `app` + `dashboard` jadi satu situs saat deploy |
@@ -74,41 +75,61 @@ Aturan desain mengikuti referensi *Synt Eel App Redesign*:
 
 ## Dashboard laptop
 
-Halaman lebar untuk memantau semua proyek dari laptop. Pada dasarnya **hanya melihat**: pencatatan dan perubahan
-tetap lewat aplikasi HP, supaya data tidak diisi di dua tempat. Ada tombol *Buka di aplikasi HP* di setiap proyek.
+Pusat kendali dan dasar laporan. **Semua yang bisa dicatat di aplikasi HP juga bisa ditambah, diubah, dan dihapus
+di dashboard**, ditambah halaman proyek lengkap, laporan siap cetak / PDF, dan laporan keuangan per periode.
+Aplikasi HP tetap jadi alat di lapangan (kamera, GPS); dashboard untuk mengelola dan membuat laporan.
 
-**Satu pengecualian: pembayaran klien (khusus Admin).** Pembayaran DP / termin / pelunasan / lainnya dicatat
-di dashboard lewat tombol **Catat pembayaran klien** (menu Keuangan) atau **Catat pembayaran** (panel detail proyek).
-Isiannya: proyek, jenis, jumlah, tanggal diterima, dan catatan. Ada peringatan bila jumlahnya melebihi sisa tagihan.
-Simpanan masuk antrean seperti di aplikasi HP, jadi tetap aman saat internet putus dan terkirim otomatis begitu tersambung.
-Pembayaran yang salah bisa dihapus Admin dari panel detail proyek (butuh internet, tidak bisa dibatalkan).
-Mandor dan Keluarga tidak melihat formulir ini, dan database juga hanya mengizinkan Admin menulis.
-
-*Nilai kontrak (anggaran total)* di dashboard adalah angka yang sama dengan *Anggaran total proyek (nilai kontrak)*
-di aplikasi HP, yaitu nilai yang dibayar klien. Sisa tagihan = nilai kontrak − pembayaran yang sudah diterima.
+> **Sekali saja setelah pembaruan ini:** jalankan `supabase/tambahan-dashboard.sql` di Supabase
+> (SQL Editor → tempel seluruh isi → Run). Isinya: izin Admin mengubah laporan dan data foto,
+> label foto "dari laptop", progres proyek mengikuti laporan harian terbaru (juga saat laporan diubah/dihapus),
+> dan riwayat perubahan tahap untuk linimasa. Sebelum dijalankan, dashboard tetap jalan tetapi
+> mengubah laporan/foto dan mengunggah foto dari laptop akan ditolak database.
 
 | Menu | Isi |
 |---|---|
 | **Ringkasan** | Proyek aktif (▲ ■ ●), nilai kontrak, sudah diterima, sisa tagihan, peta semua proyek, daftar *Perlu ditangani*, tabel proyek aktif, keuangan per perusahaan, laporan lapangan terbaru |
-| **Proyek** | Tabel lengkap yang bisa diurutkan per kolom, pencarian, saringan tahap dan kondisi, tampilan tabel atau peta, unduh untuk Excel. Klik satu baris untuk panel detail: progres, kelengkapan dokumentasi foto per STA, daftar material (jumlah, jadwal, status, pemasok, tanda *perkiraan*), klien dan lokasi, keuangan dan pembayaran klien, foto, laporan |
-| **Keuangan** | Nilai kontrak, diterima, sisa tagihan, pengeluaran proyek; perkiraan laba (kontrak − pengeluaran) dan arus kas (diterima − pengeluaran); penawaran terbuka; perbandingan per perusahaan; tabel per proyek; pengeluaran per kategori (termasuk pembelian umum / kantor tanpa proyek); pembayaran dan pengeluaran terbaru; tombol *Catat pembayaran klien* untuk Admin |
-| **Lapangan** | Laporan 7 hari terakhir, jumlah pekerja, komplain terbuka, proyek berjalan yang belum lapor ≥ 3 hari, daftar *Siapkan material* lintas proyek (yang terlambat lebih dulu), daftar laporan terbaru, foto terbaru |
+| **Proyek** | Tabel yang bisa diurutkan, pencarian, saringan, tampilan peta, unduh untuk Excel, tombol **Proyek baru**. Klik baris untuk membuka **halaman proyek** |
+| **Keuangan** | Angka keseluruhan (kontrak, diterima, sisa tagihan, pengeluaran, laba, arus kas, penawaran), per perusahaan, per proyek, plus **uang masuk & keluar per periode** (bulan ini, bulan lalu, 3 bulan, tahun ini, semua, atau pilih tanggal; saring per jenis dan proyek) yang bisa diklik untuk diubah, diunduh untuk Excel, dan dicetak. Tombol *Catat pembelian* dan *Catat pembayaran klien* |
+| **Lapangan** | Laporan 7 hari terakhir, pekerja, komplain terbuka, proyek yang belum lapor ≥ 3 hari, *Siapkan material* lintas proyek, laporan dan foto terbaru |
+| **Tim** (Admin) | Mengubah nama dan peran anggota. Akun baru tetap dibuat di Supabase (Authentication → Users → Add user) |
 
-Kondisi proyek (● Lancar / ■ Perhatian / ▲ Bermasalah) dihitung dengan aturan yang sama dengan aplikasi HP,
-termasuk ■ *Material terlambat*, ■ *Foto kurang* bila foto dokumentasi wajib per STA belum lengkap, dan ■ *Siapkan material*.
-Material hanya dilihat di dashboard; pencatatan dan penandaan tiba tetap lewat aplikasi HP. Karena tidak berisi harga, Mandor juga melihatnya.
+**Halaman proyek** (`#/proyek/<id>`) punya baris *Catat* (laporan harian, komplain, unggah foto, pembelian,
+pembayaran klien, material), tombol *Ubah tahap*, *Ubah data*, *Cetak laporan*, *Hapus*, dan tab:
 
-Pilihan **perusahaan** di kanan atas (Semua / CV Efata Jaya Truss / PT Reswara Jaya Semesta) berlaku di semua menu.
-Pilihan **Tampilan** (Terang / Gelap / Ikuti HP) ada di menu samping, sama dengan Akun → Tampilan di aplikasi HP.
-Keduanya memakai simpanan yang sama, jadi di browser yang sama pilihannya otomatis ikut. Bawaannya Terang.
-
-**Hak akses di dashboard**
-
-| Peran | Yang terlihat |
+| Tab | Isi |
 |---|---|
-| Admin | Semua menu termasuk Keuangan, ditambah mencatat dan menghapus pembayaran klien |
-| Keluarga | Semua menu termasuk Keuangan, hanya melihat |
-| Mandor | Ringkasan, Proyek, dan Lapangan **tanpa angka uang**. Menu Keuangan, kolom kontrak/tagihan, dan bagian keuangan di detail proyek tidak ada. Data keuangan juga tidak diambil sama sekali (di Supabase memang ditolak database) |
+| Ringkasan | Progres vs rencana, dokumentasi, material, tagihan; **kurva progres** (progres nyata dari laporan harian vs garis rencana mulai → target); data proyek; *Perlu perhatian*; kejadian terbaru; peta lokasi dan titik GPS foto |
+| Dokumentasi STA | Tabel **titik STA × tahap progres** dengan foto kecil di tiap kotak (● ada, ■ perlu dicek, ▲ kurang, ○ belum waktunya) dan kolom kelengkapan per titik. Klik kotak: semua fotonya, ubah data foto (STA, tahap, jenis, keterangan, waktu), hapus, atau unggah foto ke kotak itu. Di bawahnya *Foto lain* |
+| Linimasa | Semua kejadian per hari: tahap, foto (dikelompokkan per hari dan tahap, dengan titik STA-nya), laporan, komplain, material tiba, pembayaran, pembelian. Saring per jenis, titik STA, dan tanggal. Ikon pensil untuk mengubah |
+| Laporan | Semua laporan harian dan komplain dalam tabel; klik untuk mengubah/menghapus |
+| Material | Daftar kebutuhan dengan pengingat; status langsung diganti di tabel; tambah, ubah, hapus, *Hitung perkiraan*, kirim ke WhatsApp |
+| Keuangan | Nilai kontrak (bisa diubah), diterima, sisa, pengeluaran, laba, arus kas; tabel pembayaran dan pembelian (klik untuk mengubah), lihat struk, per kategori. Mandor melihat tab *Pembelian* berisi catatannya sendiri |
+
+**Unggah foto dari laptop** (misalnya foto kiriman WhatsApp): pilih atau tarik foto, tentukan *Dokumentasi per STA*
+(titik + tahap) atau *Foto lain*, waktu foto dari file atau diatur sendiri. Cap tanggal, alamat proyek, dan peta kecil
+dipasang seperti di HP (titiknya titik proyek, karena laptop tidak punya GPS lapangan) dan pratinjaunya tampil sebelum disimpan.
+Foto ini ditandai **dari laptop** dan muncul sebagai ■ *perlu dicek* di tabel dokumentasi, di dashboard maupun di HP.
+
+**Laporan siap cetak** (`#/cetak/<id>`, untuk internal): kop, data proyek, ringkasan, kurva progres, tabel dokumentasi STA
+dengan foto, lampiran semua foto (urut titik STA lalu tahap), riwayat tahap, laporan harian, komplain, material,
+keuangan, dan kolom tanda tangan. Bagian bisa dicentang/dihilangkan; tombol *Cetak / Simpan PDF* memakai dialog cetak
+browser (pilih *Simpan sebagai PDF*). Laporan keuangan per periode dicetak dari menu Keuangan.
+
+*Nilai kontrak (anggaran total)* di dashboard adalah angka yang sama dengan *Anggaran total proyek (nilai kontrak)*
+di aplikasi HP, yaitu nilai yang dibayar klien. Sisa tagihan = nilai kontrak − pembayaran yang sudah diterima.
+
+Kondisi proyek (● Lancar / ■ Perhatian / ▲ Bermasalah) dihitung dengan aturan yang sama dengan aplikasi HP.
+Pilihan **perusahaan** di kanan atas berlaku di semua menu. Pilihan **Tampilan** (Terang / Gelap / Ikuti HP) ada di menu samping.
+
+Menambah data masuk antrean seperti di aplikasi HP (aman saat internet putus). **Mengubah dan menghapus butuh internet.**
+
+**Hak akses di dashboard** (sama dengan aplikasi HP, dijaga juga oleh database)
+
+| Peran | Bisa |
+|---|---|
+| Admin | Semuanya: proyek, tahap, nilai kontrak, pembayaran, pembelian, laporan, foto, material, tim; mengubah dan menghapus |
+| Mandor | Melihat proyek, dokumentasi, linimasa, laporan, material **tanpa angka uang**; mencatat laporan, komplain, foto, pembelian (melihat pembelian sendiri), dan mengganti status material |
+| Keluarga | Melihat semua termasuk keuangan dan laporan cetak; tidak bisa mengubah |
 
 **Membuka dashboard**: jalankan `serve.ps1` seperti di langkah 1, lalu buka <http://localhost:8080/dashboard/>.
 Karena satu alamat dengan aplikasi HP, data demo dan login di browser yang sama ikut sama.
