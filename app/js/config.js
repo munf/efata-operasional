@@ -21,8 +21,8 @@
    (data contoh, hanya tersimpan di browser yang sedang dipakai).
    ===================================================================== */
 window.APP_CONFIG = {
-  SUPABASE_URL: '',       // contoh: 'https://abcdefghijkl.supabase.co'
-  SUPABASE_ANON_KEY: '',  // contoh: 'eyJhbGciOi...' atau 'sb_publishable_...'
+  SUPABASE_URL: 'https://qcsvgzhdqyclmajynszo.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_C7_n3e1dx0u9e3_61dl7LQ_7w_-TeF7',  // kunci publik (Publishable key)
 
   // Perusahaan pelaksana yang bisa dipilih di form proyek
   COMPANIES: ['CV Efata Jaya Truss', 'PT Reswara Jaya Semesta'],

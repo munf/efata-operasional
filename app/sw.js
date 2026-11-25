@@ -1,6 +1,6 @@
 /* Service worker: menyimpan tampilan aplikasi di HP supaya tetap bisa dibuka tanpa sinyal.
    Naikkan VERSION setiap kali file aplikasi diubah. */
-const VERSION = 'efata-ops-v13';
+const VERSION = 'efata-ops-v14';
 const SHELL = [
   './', 'index.html', 'css/style.css', 'js/config.js', 'js/store.js', 'js/app.js',
   'manifest.webmanifest', 'assets/logo-efata.png', 'assets/icon.svg', 'assets/icon-192.png', 'assets/icon-512.png',
