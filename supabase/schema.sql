@@ -361,6 +361,16 @@ create policy "expenses update" on public.expenses for update to authenticated
 create policy "expenses delete" on public.expenses for delete to authenticated
   using (public.app_role() = 'admin');
 
+-- Izin dasar untuk pengguna yang login. Project Supabase baru bisa dibuat
+-- tanpa izin otomatis untuk tabel baru; baris ini memastikannya. Siapa boleh
+-- melihat/mengubah baris yang mana tetap diatur Row Level Security di atas.
+-- Pengguna yang belum login (anon) tidak diberi izin apa pun.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.app_role() to authenticated;
+revoke all on all tables in schema public from anon;
+
 -- ---------------------------------------------------------------------
 -- 7. Storage foto (bucket privat; foto hanya bisa dilihat user yang login)
 -- ---------------------------------------------------------------------
