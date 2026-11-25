@@ -1,0 +1,7 @@
+# Hasil susunan untuk hosting (dibuat ulang otomatis)
+upload/
+public/
+.vercel/
+
+# Pengaturan lokal Claude Code (tidak perlu di GitHub)
+.claude/
