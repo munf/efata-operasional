@@ -56,6 +56,46 @@
   const clone = x => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
   const nowIso = () => new Date().toISOString();
 
+  // ------------------------------------------------------------ Foto: versi kecil & simpanan di HP
+  // Setiap foto proyek punya versi kecil "<nama>_t.jpg" untuk daftar foto; foto penuh
+  // baru diunduh saat diketuk. File foto tidak pernah berubah, jadi service worker
+  // (sw.js) menyimpannya di HP per alamat file (tanpa token) di simpanan PHOTO_CACHE.
+  const PHOTO_CACHE = 'efata-photos';
+  const thumbPath = path => String(path).replace(/\.jpg$/i, '') + '_t.jpg';
+  const photoCacheKey = (bucket, path) => `${cfg.SUPABASE_URL}/storage/v1/object/${bucket}/${path}`;
+  async function cachePhoto(bucket, path, blob) {
+    try {
+      if (!('caches' in window) || !cfg.SUPABASE_URL) return;
+      const c = await caches.open(PHOTO_CACHE);
+      await c.put(photoCacheKey(bucket, path), new Response(blob, { headers: { 'Content-Type': 'image/jpeg' } }));
+    } catch (e) { /* abaikan */ }
+  }
+  async function forgetPhotos(bucket, paths) {
+    try {
+      if (!('caches' in window) || !cfg.SUPABASE_URL) return;
+      const c = await caches.open(PHOTO_CACHE);
+      await Promise.all(paths.map(pth => c.delete(photoCacheKey(bucket, pth))));
+    } catch (e) { /* abaikan */ }
+  }
+  async function makeThumb(blob, max = 480, quality = 0.72) {
+    let src, w, h, done;
+    if (window.createImageBitmap) {
+      src = await createImageBitmap(blob); w = src.width; h = src.height; done = () => src.close && src.close();
+    } else {
+      const u = URL.createObjectURL(blob);
+      src = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Foto tidak bisa dibaca')); i.src = u; });
+      w = src.naturalWidth; h = src.naturalHeight; done = () => URL.revokeObjectURL(u);
+    }
+    const k = Math.min(1, max / Math.max(w, h));
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
+    const g = cv.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(src, 0, 0, cv.width, cv.height);
+    done();
+    return new Promise((res, rej) => cv.toBlob(b => (b ? res(b) : rej(new Error('Gagal membuat foto kecil'))), 'image/jpeg', quality));
+  }
+
   // ------------------------------------------------------------ IndexedDB
   const IDB = (function () {
     const mem = { cache: new Map(), outbox: new Map(), seq: 0 };
@@ -159,15 +199,30 @@
         ]);
         return { finance, payments, expenses };
       },
+      // Alamat foto penuh (url) + versi kecil (thumb). Foto lama yang belum punya
+      // versi kecil mendapat thumb = null; versi kecilnya dibuat menyusul (fillThumb).
       async photos(pid) {
         const rows = await q(sb.from('project_photos').select('*').eq('project_id', pid).order('taken_at', { ascending: false }));
         if (rows.length) {
+          const paths = rows.map(x => x.storage_path);
           let r;
-          try { r = await sb.storage.from(BUCKET).createSignedUrls(rows.map(x => x.storage_path), 60 * 60 * 6); } catch (e) { raise(e); }
+          try { r = await sb.storage.from(BUCKET).createSignedUrls(paths.concat(paths.map(thumbPath)), 60 * 60 * 24 * 7); } catch (e) { raise(e); }
           if (r.error) raise(r.error);
-          rows.forEach((x, i) => { x.url = r.data[i] && r.data[i].signedUrl; });
+          const at = i => (r.data[i] && !r.data[i].error && r.data[i].signedUrl) || null;
+          rows.forEach((x, i) => { x.url = at(i); x.thumb = at(i + rows.length); });
         }
         return rows;
+      },
+      // Membuat versi kecil untuk foto lama (sekali saja, oleh admin/mandor)
+      async fillThumb(x) {
+        let res;
+        try { res = await fetch(x.url, { mode: 'cors', credentials: 'omit' }); } catch (e) { raise(e); }
+        if (!res.ok) throw new Error('Foto tidak bisa diunduh');
+        const t = await makeThumb(await res.blob());
+        let up;
+        try { up = await sb.storage.from(BUCKET).upload(thumbPath(x.storage_path), t, { contentType: 'image/jpeg', upsert: false }); } catch (e) { raise(e); }
+        if (up.error && !dup(up.error)) raise(up.error);
+        await cachePhoto(BUCKET, thumbPath(x.storage_path), t);
       },
       // Ringkasan semua foto (tanpa file) untuk menghitung kelengkapan dokumentasi
       photoIndex: () => q(sb.from('project_photos').select('id,project_id,phase,sta_m,milestone,source,lat,lng,taken_at')),
@@ -187,12 +242,18 @@
       recentReports: n => q(sb.from('daily_reports').select('*').order('created_at', { ascending: false }).limit(n)),
       async deleteProject(id) {
         const ph = await q(sb.from('project_photos').select('storage_path').eq('project_id', id));
-        if (ph.length) await q(sb.storage.from(BUCKET).remove(ph.map(p => p.storage_path)));
+        if (ph.length) {
+          const paths = ph.map(p => p.storage_path).concat(ph.map(p => thumbPath(p.storage_path)));
+          await q(sb.storage.from(BUCKET).remove(paths));
+          forgetPhotos(BUCKET, paths);
+        }
         await q(sb.from('projects').delete().eq('id', id));
       },
       async deletePhoto(ph) {
-        await q(sb.storage.from(BUCKET).remove([ph.storage_path]));
+        const paths = [ph.storage_path, thumbPath(ph.storage_path)];
+        await q(sb.storage.from(BUCKET).remove(paths));
         await q(sb.from('project_photos').delete().eq('id', ph.id));
+        forgetPhotos(BUCKET, paths);
       },
       deleteRow: (table, id) => q(sb.from(table).delete().eq('id', id)),
       async exec(op) {
@@ -210,6 +271,13 @@
             let up;
             try { up = await sb.storage.from(BUCKET).upload(path, op.blob, { contentType: 'image/jpeg', upsert: false }); } catch (e) { raise(e); }
             if (up.error && !dup(up.error)) raise(up.error);
+            await cachePhoto(BUCKET, path, op.blob);
+            // Versi kecil untuk daftar foto; bila gagal, foto tetap tersimpan (dibuat menyusul)
+            try {
+              const t = await makeThumb(op.blob);
+              const ut = await sb.storage.from(BUCKET).upload(thumbPath(path), t, { contentType: 'image/jpeg', upsert: false });
+              if (!ut.error || dup(ut.error)) await cachePhoto(BUCKET, thumbPath(path), t);
+            } catch (e) { /* abaikan */ }
             await insert('project_photos', Object.assign({ id: op.id, storage_path: path }, op.data));
             return;
           }
@@ -413,7 +481,7 @@
         : { finance: [], payments: [], expenses: role() === 'mandor' ? db.expenses.filter(x => x.created_by === me()) : [] }),
       photos: pid => call(() => db.photos.filter(p => p.project_id === pid)
         .sort((a, b) => b.taken_at.localeCompare(a.taken_at))
-        .map(p => Object.assign({}, p, { url: localStorage.getItem(PH + p.id) }))),
+        .map(p => { const url = localStorage.getItem(PH + p.id); return Object.assign({}, p, { url, thumb: url }); })),
       reports: pid => call(() => db.reports.filter(r => r.project_id === pid)
         .sort((a, b) => (b.report_date + b.created_at).localeCompare(a.report_date + a.created_at))),
       recentReports: n => call(() => db.reports.slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, n)),
@@ -544,6 +612,7 @@
   const listeners = new Set();
   const ME_KEY = 'efata_me_' + remote.mode;
   let NS = null;            // namespace cache per pengguna
+  let ROLE = null;          // peran pengguna yang sedang masuk
   let online = navigator.onLine !== false;
   let flushing = null;
 
@@ -564,6 +633,23 @@
       try { v = await IDB.get(key(k)); } catch (err) { /* abaikan */ }
       return { data: v == null ? null : v, fresh: false };
     }
+  }
+
+  // Foto lama tanpa versi kecil: dibuat satu per satu di latar belakang (admin/mandor saja,
+  // karena hanya mereka yang boleh mengunggah). Tiap foto dicoba sekali per sesi.
+  const thumbTried = new Set();
+  let thumbRun = null;
+  function fillThumbs(list) {
+    if (!remote.fillThumb || !['admin', 'mandor'].includes(ROLE)) return;
+    const todo = list.filter(x => x.url && !x.thumb && !x._pending && x.storage_path && !thumbTried.has(x.id));
+    todo.forEach(x => thumbTried.add(x.id));
+    if (!todo.length) return;
+    thumbRun = (thumbRun || Promise.resolve()).then(async () => {
+      for (const x of todo) {
+        if (navigator.onLine === false) { thumbTried.delete(x.id); continue; }
+        try { await remote.fillThumb(x); } catch (e) { if (isNetworkError(e)) thumbTried.delete(x.id); }
+      }
+    });
   }
 
   async function myOps() {
@@ -638,7 +724,7 @@
       if (!s) {
         // Tanpa sinyal: pakai profil terakhir supaya tetap bisa bekerja.
         if (navigator.onLine === false) {
-          try { const m = JSON.parse(localStorage.getItem(ME_KEY)); if (m) { NS = `${remote.mode}:${m.id}`; return m; } } catch (e) { /* abaikan */ }
+          try { const m = JSON.parse(localStorage.getItem(ME_KEY)); if (m) { NS = `${remote.mode}:${m.id}`; ROLE = m.role; return m; } } catch (e) { /* abaikan */ }
         }
         return null;
       }
@@ -646,6 +732,7 @@
       const { data } = await cached('me', () => remote.profile(s.id));
       if (!data) return { id: s.id, email: s.email, full_name: s.email, role: null };
       const me = Object.assign({ email: s.email }, data);
+      ROLE = me.role;
       try { localStorage.setItem(ME_KEY, JSON.stringify(me)); } catch (e) { /* abaikan */ }
       flush();
       return me;
@@ -657,6 +744,8 @@
       if (pending) throw new Error(`Masih ada ${pending} data yang belum terkirim. Sambungkan internet dulu sebelum keluar.`);
       await remote.signOut();
       try { localStorage.removeItem(ME_KEY); await IDB.clearCache(); } catch (e) { /* abaikan */ }
+      try { if ('caches' in window) await caches.delete(PHOTO_CACHE); } catch (e) { /* abaikan */ }
+      ROLE = null;
       NS = null;
     },
 
@@ -733,10 +822,12 @@
       const list = (data || []).slice();
       for (const op of await myOps()) {
         if (op.type === 'photo.add' && op.data.project_id === pid && !list.some(p => p.id === op.id)) {
-          list.unshift(Object.assign({ id: op.id, url: URL.createObjectURL(op.blob), _pending: true }, op.data));
+          const url = URL.createObjectURL(op.blob);
+          list.unshift(Object.assign({ id: op.id, url, thumb: url, _pending: true }, op.data));
         }
       }
       list.sort((a, b) => String(b.taken_at).localeCompare(String(a.taken_at)));
+      if (fresh) fillThumbs(list);
       return { list, fresh };
     },
     async reports(pid) {

@@ -1,6 +1,10 @@
 /* Service worker: menyimpan tampilan aplikasi di HP supaya tetap bisa dibuka tanpa sinyal.
    Naikkan VERSION setiap kali file aplikasi diubah. */
-const VERSION = 'efata-ops-v14';
+const VERSION = 'efata-ops-v15';
+// Foto proyek disimpan terpisah dan TIDAK dihapus saat VERSION naik.
+// File foto tidak pernah berubah, jadi kuncinya alamat file tanpa token (?token=…).
+const PHOTOS = 'efata-photos';
+const PHOTO_MAX = 800;   // jumlah file foto maksimal yang disimpan di HP
 const SHELL = [
   './', 'index.html', 'css/style.css', 'js/config.js', 'js/store.js', 'js/app.js',
   'manifest.webmanifest', 'assets/logo-efata.png', 'assets/icon.svg', 'assets/icon-192.png', 'assets/icon-512.png',
@@ -22,15 +26,43 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== VERSION) await caches.delete(k);
+    for (const k of await caches.keys()) if (k !== VERSION && k !== PHOTOS) await caches.delete(k);
     await self.clients.claim();
   })());
 });
+
+let trimming = null;
+function trimPhotos() {
+  if (trimming) return trimming;
+  trimming = (async () => {
+    const c = await caches.open(PHOTOS);
+    const keys = await c.keys();
+    // Yang paling lama disimpan dibuang lebih dulu
+    for (let i = 0; i < keys.length - PHOTO_MAX; i++) await c.delete(keys[i]);
+  })().catch(() => {}).finally(() => { trimming = null; });
+  return trimming;
+}
 
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+
+  // Foto proyek dari Supabase Storage: pakai simpanan di HP dulu
+  if (/\/storage\/v1\/object\/sign\/project-photos\//.test(url.pathname)) {
+    const key = url.origin + url.pathname.replace('/object/sign/', '/object/');
+    e.respondWith((async () => {
+      const c = await caches.open(PHOTOS);
+      const hit = await c.match(key);
+      if (hit) return hit;
+      let res;
+      try { res = await fetch(req.url, { mode: 'cors', credentials: 'omit' }); }
+      catch (err) { return fetch(req); }
+      if (res.ok) e.waitUntil(c.put(key, res.clone()).then(trimPhotos).catch(() => {}));
+      return res;
+    })());
+    return;
+  }
 
   // File aplikasi sendiri: ambil versi terbaru, kalau offline pakai simpanan
   if (url.origin === self.location.origin) {
@@ -59,5 +91,5 @@ self.addEventListener('fetch', e => {
       return res;
     })());
   }
-  // Data Supabase & ubin peta tidak disimpan di sini (data dikelola oleh aplikasi)
+  // Data Supabase lain & ubin peta tidak disimpan di sini (data dikelola oleh aplikasi)
 });

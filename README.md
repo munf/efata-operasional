@@ -42,6 +42,7 @@ Aturan desain mengikuti referensi *Synt Eel App Redesign*:
   - **Pratinjau sebelum simpan**: begitu foto diambil, gambar kecilnya langsung menampilkan cap dan bisa diketuk untuk dilihat besar. Bila STA, tahap, keterangan, proyek, atau toko diganti, cap ikut diperbarui. Foto yang tersimpan sama persis dengan pratinjau. Titik GPS diambil saat foto masuk, bukan saat tombol Simpan ditekan. Juga berlaku untuk foto awal di langkah survei.
   - Alamat dicari dari titik GPS lewat OpenStreetMap (Nominatim) dan disimpan di HP per titik. Tanpa sinyal, aplikasi memakai alamat proyek dan peta kecil tidak dicetak.
   - Saat survei, alamat dan nama lokasi terisi otomatis dari titik GPS bila kolomnya masih kosong.
+  - **Foto cepat dibuka**: setiap foto juga disimpan dalam versi kecil (`<nama>_t.jpg`, sekitar 25 KB). Daftar foto memakai versi kecil, foto penuh baru diunduh saat diketuk. Foto yang pernah dibuka disimpan di HP (maksimal 800 file) sehingga tampil seketika dan tetap bisa dilihat tanpa sinyal; simpanan ini dihapus saat keluar akun. Foto lama tanpa versi kecil dibuatkan otomatis di latar belakang saat admin atau mandor membuka daftarnya.
   - Untuk beralih ke Google Maps nanti, perlu kunci Google Maps Platform (Maps Static API dan Geocoding API).
   - Foto dikelompokkan Sebelum / Progres / Sesudah.
 - **Tahapan**: Survei → Penawaran → Berjalan → Selesai → Komplain (plus Batal) dan progres %.

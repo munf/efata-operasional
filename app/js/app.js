@@ -1227,7 +1227,7 @@
       </a>` : ''}
       <section class="card">
         <div class="row-between"><h2 class="t18 b">Foto</h2>${photos.length ? `<a class="t14 b link-txt" href="#/proyek/${esc(p.id)}/foto">Lihat semua ${photos.length}</a>` : ''}</div>
-        ${photos.length ? `<div class="strip">${photos.slice(0, 3).map(x => `<a href="#/proyek/${esc(p.id)}/foto" class="strip-ph">${x.url ? `<img src="${esc(x.url)}" alt="${esc(PHASES[x.phase] || 'Foto')} ${esc(fmtShort(x.taken_at))}" loading="lazy">` : ''}<span>${esc(PHASES[x.phase] || '')}</span></a>`).join('')}</div>`
+        ${photos.length ? `<div class="strip">${photos.slice(0, 3).map(x => `<a href="#/proyek/${esc(p.id)}/foto" class="strip-ph">${x.url ? `<img src="${esc(x.thumb || x.url)}" alt="${esc(PHASES[x.phase] || 'Foto')} ${esc(fmtShort(x.taken_at))}" loading="lazy">` : ''}<span>${esc(PHASES[x.phase] || '')}</span></a>`).join('')}</div>`
         : `<p class="t14 sec">Belum ada foto.</p>`}
       </section>
       <section class="card">
@@ -1590,7 +1590,7 @@
       const full = c.photos.map(x => ph.list.find(y => y.id === x.id) || x);
       if (full.length === 1) { openPhoto(full[0], doc.flags[full[0].id]); return; }
       openSheet(`${staLabel(c.pt)} · ${c.m}%`, `
-        <div class="gallery">${full.map((x, i) => `<button class="gph" data-i="${i}" aria-label="Buka foto ${i + 1}">${x.url ? `<img src="${esc(x.url)}" alt="" loading="lazy">` : '<span class="gph-off">Foto tampil saat ada sinyal</span>'}<span class="gph-cap">${esc(fmtShort(x.taken_at))}${doc.flags[x.id] ? ' · perlu dicek' : ''}</span></button>`).join('')}</div>
+        <div class="gallery">${full.map((x, i) => `<button class="gph" data-i="${i}" aria-label="Buka foto ${i + 1}">${x.url ? `<img src="${esc(x.thumb || x.url)}" alt="" loading="lazy">` : '<span class="gph-off">Foto tampil saat ada sinyal</span>'}<span class="gph-cap">${esc(fmtShort(x.taken_at))}${doc.flags[x.id] ? ' · perlu dicek' : ''}</span></button>`).join('')}</div>
         ${can.addField() ? `<a class="btn soft block" href="${href}">${icon('camera')}Tambah foto</a>` : ''}`, sh => {
         $$('[data-i]', sh).forEach(btn => btn.addEventListener('click', () => openPhoto(full[+btn.dataset.i], doc.flags[full[+btn.dataset.i].id])));
         $$('a', sh).forEach(a => a.addEventListener('click', () => closeSheet()));
@@ -1845,7 +1845,7 @@
       const rows = list.filter(x => phase === 'semua' || x.phase === phase);
       $('[data-grid]').innerHTML = rows.length ? `<div class="gallery">${rows.map(x => `
         <button class="gph" data-i="${list.indexOf(x)}" aria-label="Buka foto ${esc(PHASES[x.phase] || '')} ${esc(fmtShort(x.taken_at))}">
-          ${x.url ? `<img src="${esc(x.url)}" alt="" loading="lazy">` : '<span class="gph-off">Foto tampil saat ada sinyal</span>'}
+          ${x.url ? `<img src="${esc(x.thumb || x.url)}" alt="" loading="lazy">` : '<span class="gph-off">Foto tampil saat ada sinyal</span>'}
           <span class="gph-cap">${esc(PHASES[x.phase] || '')} · ${esc(fmtShort(x.taken_at))}${x._pending ? ' · belum terkirim' : ''}</span>
         </button>`).join('')}</div>`
         : emptyState('image', 'Belum ada foto', 'Foto sebelum, selama, dan sesudah pekerjaan tersusun di sini.', can.addField() ? `<a class="btn primary" href="#/catat/foto/${esc(id)}">Ambil foto</a>` : '');
@@ -1859,7 +1859,7 @@
   function openPhoto(x, flags) {
     const title = x.milestone != null ? `${x.sta_m != null ? 'STA ' + fmtSta(x.sta_m) : 'Dokumentasi'} · ${x.milestone}%` : `${PHASES[x.phase] || 'Foto'} · ${fmtShort(x.taken_at)}`;
     openSheet(title, `
-      <div class="lightbox">${x.url ? `<img src="${esc(x.url)}" alt="Foto ${esc(title)}">` : '<div class="map-off">Foto tampil saat ada sinyal</div>'}</div>
+      <div class="lightbox">${x.url ? `<img src="${esc(x.thumb || x.url)}" alt="Foto ${esc(title)}" data-full>` : '<div class="map-off">Foto tampil saat ada sinyal</div>'}</div>
       ${flags && flags.length ? `<div class="note warn">${icon('alert', 20)}<div class="stack tight"><p class="b">Perlu dicek</p>${flags.map(f => `<p class="t14">${esc(f)}</p>`).join('')}</div></div>` : ''}
       ${x.source === 'galeri' && !(flags && flags.length) ? `<div class="kv"><span class="sec">Asal foto</span><b>Galeri</b></div>` : ''}
       ${x.caption ? `<div class="kv"><span class="sec">Keterangan</span><b class="right">${esc(x.caption)}</b></div>` : ''}
@@ -1870,6 +1870,13 @@
         ${x.url && !x._pending ? `<a class="btn outline block" href="${esc(x.url)}" target="_blank" rel="noopener" download>${icon('download')}Unduh foto</a>` : ''}
         ${can.editProject() && !x._pending ? `<button class="btn ghost danger block" data-delph>${icon('trash')}Hapus foto</button>` : ''}
       </div>`, sh => {
+      // Versi kecil tampil seketika; foto penuh menggantikannya setelah selesai diunduh
+      const big = $('[data-full]', sh);
+      if (big && x.thumb && x.thumb !== x.url) {
+        const pre = new Image();
+        pre.onload = () => { big.src = x.url; };
+        pre.src = x.url;
+      }
       const d = $('[data-delph]', sh);
       if (d) d.addEventListener('click', async () => {
         if (!confirm('Hapus foto ini secara permanen?')) return;

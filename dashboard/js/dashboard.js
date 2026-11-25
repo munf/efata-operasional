@@ -978,7 +978,7 @@
   function photoGrid(list, withProject) {
     if (!list.length) return '<p class="empty">Belum ada foto. Foto diambil mandor lewat aplikasi HP.</p>';
     return `<div class="photos">${list.map(ph => `<div class="photo">
-      ${ph.url ? `<button type="button" data-lightbox="${esc(ph.url)}" style="all:unset;cursor:zoom-in" aria-label="Perbesar foto"><img src="${esc(ph.url)}" alt="${esc(ph.caption || 'Foto proyek')}" loading="lazy"></button>` : '<img alt="">'}
+      ${ph.url ? `<button type="button" data-lightbox="${esc(ph.url)}" style="all:unset;cursor:zoom-in" aria-label="Perbesar foto"><img src="${esc(ph.thumb || ph.url)}" alt="${esc(ph.caption || 'Foto proyek')}" loading="lazy"></button>` : '<img alt="">'}
       <span class="t14 s clamp1">${esc(PHASES[ph.phase] || ph.phase || '')}${ph.caption ? ' · ' + esc(ph.caption) : ''}</span>
       <span class="t14 sec clamp1">${withProject && ph._p ? esc(ph._p.name) + ' · ' : ''}${esc(relDay(String(ph.taken_at).slice(0, 10)))}</span>
     </div>`).join('')}</div>`;
@@ -1261,5 +1261,10 @@
     if (D.mode === 'demo' && (/^efata_demo_db_/.test(e.key || '') || e.key === 'efata_demo_user' || e.key === null)) location.reload();
   });
 
+  // Service worker aplikasi HP (satu untuk seluruh situs): foto yang pernah dibuka
+  // disimpan di perangkat sehingga tampil seketika saat dibuka lagi.
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {}));
+  }
   boot();
 })();
