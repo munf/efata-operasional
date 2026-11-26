@@ -37,6 +37,27 @@
     'Pemeliharaan jalan', 'Talud', 'Irigasi', 'Drainase', 'Rumah / gedung', 'Paving parkir',
     'Pagar', 'Truss baja ringan', 'Penutup atap', 'Plafon PVC', 'Sewa alat berat', 'Lainnya',
   ];
+  // Kategori pekerjaan (kelompok besar) untuk menyaring menu Proyek. Urutan = urutan tombol.
+  const CATEGORIES = [
+    ['aspal', 'Aspal', /aspal|hotmix|penetrasi|lapen|patching|overlay|pemeliharaan jalan/],
+    ['corblok', 'Cor blok & paving', /cor ?blok|rabat|paving/],
+    ['talut', 'Talut', /talud|talut/],
+    ['air', 'Irigasi & drainase', /irigasi|drainase|saluran|selokan|gorong/],
+    ['bangunan', 'Bangunan', /rumah|gedung|bangunan|pagar|truss|baja ringan|atap|plafon|renovasi/],
+    ['alat', 'Sewa alat', /sewa|alat berat/],
+    ['lain', 'Lainnya', /$^/],
+  ];
+  const categoryOf = p => {
+    const w = String(p.work_type || '').toLowerCase();
+    return (CATEGORIES.find(c => c[2].test(w)) || CATEGORIES[CATEGORIES.length - 1])[0];
+  };
+  // Tombol kategori: "Semua" + kategori yang punya proyek (jumlah mengikuti saringan lain).
+  const categoryCounts = (all, shown) => {
+    const n = {};
+    shown.forEach(p => { const k = categoryOf(p); n[k] = (n[k] || 0) + 1; });
+    const present = new Set(all.map(categoryOf));
+    return { n, cats: CATEGORIES.filter(c => present.has(c[0])) };
+  };
   const LINEAR_TYPES = ['Pengaspalan hotmix', 'Aspal penetrasi', 'Corblok / rabat beton', 'Patching & overlay', 'Pemeliharaan jalan', 'Talud', 'Irigasi', 'Drainase'];
   const STAGE_HINT = {
     survei: 'Lokasi sudah diukur', penawaran: 'Harga sudah diajukan ke klien', berjalan: 'Pekerjaan sedang dikerjakan',
@@ -535,7 +556,7 @@
   const state = {
     user: null, profiles: [], projects: [], fin: null, fx: {}, reports: [], fresh: true, loadedAt: 0,
     company: (() => { try { return localStorage.getItem(CO_KEY) || ''; } catch (e) { return ''; } })(),
-    sorts: {}, q: '', stage: '', cond: '', view: 'tabel', repKind: '',
+    sorts: {}, q: '', stage: '', cond: '', cat: '', view: 'tabel', repKind: '',
     maps: [], page: null, routeKey: null, docIdx: {}, matIdx: {}, materials: [], events: [],
     pd: null,          // data proyek yang sedang dibuka: { id, photos, reports }
     txPeriod: 'bulan', txFrom: '', txTo: '', txKind: '', txProject: '',
@@ -1020,13 +1041,15 @@
             <button type="button" data-view="peta" aria-pressed="${state.view === 'peta'}">${icon('map', 16)} Peta</button>
           </div>
         </div>
+        <div class="seg cats" role="group" aria-label="Jenis pekerjaan" data-cats></div>
         <p class="t14 sec" data-count></p>
         <div id="out"></div>
       </section>
     </div>`;
     bindTop(v);
 
-    const filtered = () => {
+    const filtered = () => base().filter(p => !state.cat || categoryOf(p) === state.cat);
+    const base = () => {
       const q = state.q.trim().toLowerCase();
       return scoped().filter(p => {
         if (state.stage === 'aktif' && !isActive(p)) return false;
@@ -1038,6 +1061,13 @@
     };
     const draw = () => {
       cleanupMaps();
+      const all = scoped(), b = base();
+      const { n, cats } = categoryCounts(all, b);
+      if (state.cat && !cats.some(c => c[0] === state.cat)) state.cat = '';
+      const catBtn = (k, l, c) => `<button type="button" data-cat="${k}" aria-pressed="${state.cat === k}">${esc(l)} <span class="cnt">${c}</span></button>`;
+      const cw = $('[data-cats]', v);
+      cw.innerHTML = cats.length > 1 ? catBtn('', 'Semua jenis', b.length) + cats.map(([k, l]) => catBtn(k, l, n[k] || 0)).join('') : '';
+      cw.hidden = cats.length < 2;
       const list = filtered();
       $('[data-count]', v).textContent = `${list.length} dari ${scoped().length} proyek`;
       const out = $('#out', v);
@@ -1058,6 +1088,12 @@
     let tmr;
     $('#q', v).addEventListener('input', e => { clearTimeout(tmr); tmr = setTimeout(() => { state.q = e.target.value; draw(); }, 150); });
     $('#stg', v).addEventListener('change', e => { state.stage = e.target.value; draw(); });
+    $('[data-cats]', v).addEventListener('click', e => {
+      const b = e.target.closest('[data-cat]');
+      if (!b) return;
+      state.cat = b.dataset.cat;
+      draw();
+    });
     $$('[data-cond]', v).forEach(b => b.addEventListener('click', () => {
       state.cond = b.dataset.cond;
       $$('[data-cond]', v).forEach(x => x.setAttribute('aria-pressed', x === b));

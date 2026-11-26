@@ -15,6 +15,27 @@
     'Pemeliharaan jalan', 'Talud', 'Irigasi', 'Drainase', 'Rumah / gedung', 'Paving parkir',
     'Pagar', 'Truss baja ringan', 'Penutup atap', 'Plafon PVC', 'Sewa alat berat', 'Lainnya',
   ];
+  // Kategori pekerjaan (kelompok besar) untuk menyaring menu Proyek. Urutan = urutan tombol.
+  const CATEGORIES = [
+    ['aspal', 'Aspal', /aspal|hotmix|penetrasi|lapen|patching|overlay|pemeliharaan jalan/],
+    ['corblok', 'Cor blok & paving', /cor ?blok|rabat|paving/],
+    ['talut', 'Talut', /talud|talut/],
+    ['air', 'Irigasi & drainase', /irigasi|drainase|saluran|selokan|gorong/],
+    ['bangunan', 'Bangunan', /rumah|gedung|bangunan|pagar|truss|baja ringan|atap|plafon|renovasi/],
+    ['alat', 'Sewa alat', /sewa|alat berat/],
+    ['lain', 'Lainnya', /$^/],
+  ];
+  const categoryOf = p => {
+    const w = String(p.work_type || '').toLowerCase();
+    return (CATEGORIES.find(c => c[2].test(w)) || CATEGORIES[CATEGORIES.length - 1])[0];
+  };
+  // Tombol kategori: "Semua" + kategori yang punya proyek (jumlah mengikuti saringan lain).
+  const categoryCounts = (all, shown) => {
+    const n = {};
+    shown.forEach(p => { const k = categoryOf(p); n[k] = (n[k] || 0) + 1; });
+    const present = new Set(all.map(categoryOf));
+    return { n, cats: CATEGORIES.filter(c => present.has(c[0])) };
+  };
   const STAGES = { survei: 'Survei', penawaran: 'Penawaran', berjalan: 'Berjalan', selesai: 'Selesai', komplain: 'Komplain', batal: 'Batal' };
   const STAGE_HINT = {
     survei: 'Lokasi sudah diukur', penawaran: 'Harga sudah diajukan ke klien', berjalan: 'Pekerjaan sedang dikerjakan',
@@ -344,7 +365,7 @@
   const byUrgency = (a, b) => kondisi(a).rank - kondisi(b).rank || String(a.target_date || '9').localeCompare(String(b.target_date || '9'));
   const isActive = p => !['selesai', 'batal'].includes(p.status);
 
-  const state = { user: null, profiles: [], maps: [], listFilter: 'aktif', listQuery: '', listView: 'daftar', docIdx: {}, matIdx: {}, materials: [] };
+  const state = { user: null, profiles: [], maps: [], listFilter: 'aktif', listQuery: '', listCat: '', listView: 'daftar', docIdx: {}, matIdx: {}, materials: [] };
   const can = {
     survey: () => state.user && state.user.role === 'admin',
     editProject: () => state.user && state.user.role === 'admin',
@@ -1076,6 +1097,7 @@
       </div>
       <label class="search">${icon('search')}<span class="sr-only">Cari proyek</span><input type="search" placeholder="Cari nama, klien, alamat" value="${esc(state.listQuery)}" data-q></label>
       <div class="chips" role="group" aria-label="Saring">${FILTERS.map(([k, l]) => `<button class="chip" data-f="${k}" aria-pressed="${state.listFilter === k}">${icon('check', 18)}${l}</button>`).join('')}</div>
+      <div class="chips" role="group" aria-label="Jenis pekerjaan" data-cats></div>
       <div data-out></div>
       ${can.seeFinance() ? `<button class="btn ghost block" data-csv>${icon('download', 20)}Unduh daftar untuk Excel</button>` : ''}
     </div>`);
@@ -1085,7 +1107,12 @@
       cleanupMaps();
       const f = FILTERS.find(x => x[0] === state.listFilter) || FILTERS[0];
       const q = state.listQuery.toLowerCase();
-      const rows = list.filter(f[2]).filter(p => !q || [p.name, p.client_name, p.address, p.code, p.work_type].some(v => String(v || '').toLowerCase().includes(q))).sort(byUrgency);
+      const base = list.filter(f[2]).filter(p => !q || [p.name, p.client_name, p.address, p.code, p.work_type].some(v => String(v || '').toLowerCase().includes(q)));
+      const { n, cats } = categoryCounts(list, base);
+      if (state.listCat && !cats.some(c => c[0] === state.listCat)) state.listCat = '';
+      const catBtn = (k, l, c) => `<button class="chip" data-cat="${k}" aria-pressed="${state.listCat === k}">${icon('check', 18)}${esc(l)} <span class="cnt">${c}</span></button>`;
+      $('[data-cats]').innerHTML = cats.length > 1 ? catBtn('', 'Semua jenis', base.length) + cats.map(([k, l]) => catBtn(k, l, n[k] || 0)).join('') : '';
+      const rows = base.filter(p => !state.listCat || categoryOf(p) === state.listCat).sort(byUrgency);
       if (state.listView === 'peta') {
         const noLoc = rows.filter(p => !hasCoord(p)).length;
         out.innerHTML = `<div class="card map-card"><div id="bigMap" class="map map-lg"></div></div>
@@ -1101,6 +1128,12 @@
     };
     draw();
     $('[data-q]').addEventListener('input', e => { state.listQuery = e.target.value; draw(); });
+    $('[data-cats]').addEventListener('click', e => {
+      const b = e.target.closest('[data-cat]');
+      if (!b) return;
+      state.listCat = b.dataset.cat;
+      draw();
+    });
     $$('[data-f]').forEach(b => b.addEventListener('click', () => {
       state.listFilter = b.dataset.f;
       $$('[data-f]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));

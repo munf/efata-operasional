@@ -510,3 +510,7 @@ button.photo:hover img { outline: 2px solid var(--accent); }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 .range { display: inline-flex; gap: 8px; align-items: center; flex-wrap: nowrap; }
+
+/* Kategori pekerjaan di menu Proyek */
+.seg.cats { display: flex; flex-wrap: wrap; margin-top: 12px; }
+.seg.cats .cnt { color: var(--text-2); font-weight: 600; margin-left: 4px; }
