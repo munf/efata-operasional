@@ -5,3 +5,8 @@ public/
 
 # Pengaturan lokal Claude Code (tidak perlu di GitHub)
 .claude/
+
+# Kunci tanda tangan APK: jangan pernah masuk git
+*.keystore
+*.jks
+signing-key-info.txt
