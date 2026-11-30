@@ -5,6 +5,9 @@ untuk mengurus sistem ini dari nol. Ditulis 30 Nov 2026 saat sistem diserahkan k
 
 **Sesi pertama pemilik baru:** bila serah terima belum selesai, buka [docs/SERAH-TERIMA.md](docs/SERAH-TERIMA.md)
 dan pandu pemilik langkah demi langkah. Centang langkah yang sudah selesai di file itu.
+Pemilik baru memakai **Supabase, Vercel, dan kunci APK miliknya sendiri** (dibuat baru); data lama disalin
+pada hari pindah. Alamat dan ref Supabase di bawah adalah milik sistem lama sampai langkah 3.6 serah terima selesai.
+Setelah itu, perbarui tabel di bawah dan hapus catatan ini.
 
 ---
 
@@ -22,7 +25,7 @@ Hanya dipakai tim internal (tidak disebar ke publik). Sinyal di lapangan sering 
 | Aplikasi Android native (Flutter) | `mobile/` | Mandor di lapangan (utama) | APK di GitHub Releases `apk-<nomor>` |
 | Aplikasi HP versi web (PWA) | `app/` | Cadangan / admin di HP | https://efata-operasional.vercel.app |
 | Dashboard laptop | `dashboard/` | Admin: pusat kendali + laporan cetak | https://efata-operasional.vercel.app/dashboard/ |
-| Database, login, penyimpanan foto | `supabase/` (SQL) | Semua | Supabase project `qcsvgzhdqyclmajynszo` (Singapura) |
+| Database, login, penyimpanan foto | `supabase/` (SQL) | Semua | Supabase project (lama: `qcsvgzhdqyclmajynszo`, Singapura) |
 | Build APK otomatis | `.github/workflows/android.yml` | GitHub Actions | Rilis di halaman Releases |
 
 Bahasa: **pemilik dan semua teks aplikasi memakai bahasa Indonesia.** Jawab pemilik dalam bahasa Indonesia.
@@ -41,7 +44,7 @@ Bahasa: **pemilik dan semua teks aplikasi memakai bahasa Indonesia.** Jawab pemi
 5. **Offline dulu.** Simpanan baru masuk antrean (outbox) lalu dikirim saat ada sinyal. Mengubah dan menghapus
    boleh butuh internet. Jangan membuat layar yang macet menunggu jaringan; data dari cache harus tampil seketika.
 6. **Aturan bisnis disalin di tiga tempat dan harus tetap sama** (lihat bagian 6).
-7. **Setiap mengubah file di `app/` atau `dashboard/`, naikkan `VERSION` di `app/sw.js`** (sekarang `efata-ops-v19`).
+7. **Setiap mengubah file di `app/` atau `dashboard/`, naikkan `VERSION` di `app/sw.js`** (sekarang `efata-ops-v20`).
    Tanpa itu HP dan laptop tetap memakai versi lama dari cache.
 8. **Perubahan database** ditulis sebagai file SQL baru di `supabase/` yang aman dijalankan ulang
    (`if not exists`, `create or replace`), lalu `supabase/schema.sql` ikut diperbarui supaya pemasangan baru langsung lengkap.
@@ -82,6 +85,8 @@ Disepakati dengan pemilik lama. Pertahankan kecuali pemilik baru meminta lain.
 - Admin masuk di APK lewat tombol **Masuk sebagai admin**. Di menu Akun, admin punya pilihan **Lihat sebagai Mandor**
   untuk memeriksa tampilan mandor.
 - Akun baru dibuat di Supabase → Authentication → Users → Add user (pendaftaran sendiri dimatikan), lalu peran diatur di menu **Tim**.
+- Akun mandor bersama berbeda per project Supabase. Saat pindah ke Supabase baru, buat akun mandor baru di sana dan isi
+  secret `MANDOR_EMAIL` / `MANDOR_PASSWORD` dengan akun itu.
 - Bila kata sandi akun mandor bersama diganti, APK yang sudah terpasang tidak bisa masuk otomatis lagi.
   Perbarui secret `MANDOR_PASSWORD`, build ulang, lalu pasang APK baru di semua HP.
 
@@ -92,6 +97,7 @@ Disepakati dengan pemilik lama. Pertahankan kecuali pemilik baru meminta lain.
 JavaScript biasa tanpa build, tanpa npm. Library dimuat dari CDN (supabase-js 2.45.4, Leaflet).
 
 - `app/js/config.js`: Supabase URL + kunci publik + daftar perusahaan. **Dipakai juga oleh dashboard.**
+  Alamat Supabase juga ada di `mobile/lib/config.dart` (`supabaseUrl`, `supabaseKey`). **Bila Supabase diganti, ubah keduanya.**
   Bila URL/kunci kosong, aplikasi jalan dalam **mode demo** (data contoh di browser).
 - `app/js/store.js`: lapisan data bersama (`window.Data`). Remote berisi Supabase atau Demo, cache IndexedDB
   `efata-operasional`, dan outbox yang dikirim tiap 30 detik saat online.
@@ -114,7 +120,9 @@ JavaScript biasa tanpa build, tanpa npm. Library dimuat dari CDN (supabase-js 2.
 **Flutter tidak terpasang di laptop.** Semua build, `flutter analyze`, dan `flutter test` berjalan di GitHub Actions.
 Karena tidak bisa menjalankan aplikasi di laptop, tulis kode dengan hati-hati lalu baca hasil CI.
 
-- Paket `ops`, applicationId **`com.efatagroup.ops`** (jangan diganti: HP yang sudah terpasang tidak bisa diperbarui).
+- Paket `ops`, applicationId **`com.efatagroup.ops`** (jangan diganti). APK hanya bisa menimpa versi terpasang bila ditandatangani dengan keystore yang sama.
+  Keystore milik pemilik baru dibuat saat serah terima (alias `efata-ops`) dan disimpan di luar repo;
+  isinya masuk lewat secret GitHub.
 - Hanya `android/app/build.gradle.kts` dan `android/app/src/main/AndroidManifest.xml` yang disimpan di git.
   Berkas Android lain dibuat ulang oleh `flutter create` di CI. Bila perlu mengubah berkas Android lain, commit berkas itu.
 - `lib/config.dart`: Supabase URL + kunci publik, timeout jaringan, daftar perusahaan, jenis pekerjaan, satuan, katalog,
@@ -145,9 +153,13 @@ Karena tidak bisa menjalankan aplikasi di laptop, tulis kode dengan hati-hati la
   - Tabel `profiles`, `projects`, `project_photos`, `daily_reports`, `project_finance`, `payments`, `expenses`, `project_materials`, `project_events`.
   - Trigger: kode proyek otomatis, progres dari laporan harian, riwayat tahap, dan penjaga status material.
   - RLS semua tabel dan bucket storage `project-photos` serta `receipts`.
-- Migrasi yang **sudah dijalankan** di database produksi: `tambahan-dashboard.sql`, `tanpa-keluarga.sql`, `mandor-bersama.sql`.
+- Untuk project Supabase baru cukup jalankan `schema.sql` (sudah memuat semua tambahan). Migrasi yang sudah dijalankan di database lama: `tambahan-dashboard.sql`, `tanpa-keluarga.sql`, `mandor-bersama.sql`.
 - Data proyek **Aspal ABT 2026** (42 proyek, 26 sudah punya titik peta) sudah dimasukkan dari
-  `data-aspal-abt-2026.sql` dan `lokasi-aspal-abt-2026.sql`. Catatan proyeknya diawali "ABT 2026".
+  `data-aspal-abt-2026.sql` dan `lokasi-aspal-abt-2026.sql` (catatan proyeknya diawali "ABT 2026"). Jangan jalankan lagi
+  di database yang datanya sudah disalin, karena proyeknya akan dobel.
+- Pindah database: `ekspor-data.sql` (dijalankan di database lama) menghasilkan skrip impor untuk database baru, dan
+  `pindah-foto.ps1` memindahkan file foto dan struk (masuk dengan akun admin, hanya memakai kunci publik). Ekspor-impor
+  sudah diuji pada salinan sementara, sedangkan skrip foto belum pernah dijalankan dengan login sungguhan.
 - Fungsi `app_role()` dipakai di semua aturan RLS.
 - Nilai kontrak ada di tabel terpisah `project_finance` supaya mandor tidak bisa membacanya.
 - Foto: file utama + versi kecil `<nama>_t.jpg` (±25 KB) untuk daftar. Foto diperkecil ke maks 1600 px.

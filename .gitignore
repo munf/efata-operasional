@@ -10,3 +10,7 @@ public/
 *.keystore
 *.jks
 signing-key-info.txt
+
+# Hasil pindah data (berisi data keuangan/foto): jangan masuk git
+impor-data*.sql
+efata-foto/

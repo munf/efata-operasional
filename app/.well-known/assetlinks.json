@@ -1,8 +1,0 @@
-[{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "com.efatagroup.ops",
-        "sha256_cert_fingerprints": ["B1:B8:0C:C6:D4:81:79:A0:9D:F3:63:80:48:83:BC:99:44:3C:63:78:D9:26:A0:8D:B9:C8:C3:27:1D:A2:7C:30"]
-      }
-    }]
