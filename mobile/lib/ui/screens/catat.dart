@@ -10,6 +10,7 @@ import '../../logic/format.dart';
 import '../../logic/rules.dart';
 import '../../services/stamp.dart';
 import '../app.dart';
+import '../camera.dart';
 import '../photo_picker.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -195,8 +196,12 @@ class _PickProjectScreenState extends State<PickProjectScreen> {
         push(context, MaterialsScreen(id: id));
         break;
       case 'dokumentasi':
-        push(context, DocEntryScreen(id: id));
-        break;
+      case 'foto':
+        {
+          final p = Store.I.project(id);
+          if (p != null) openCamera(context, p);
+          break;
+        }
       default:
         push(context, EntryScreen(kind: widget.kind, id: id));
     }

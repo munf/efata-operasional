@@ -9,6 +9,7 @@ import '../../data/store.dart';
 import '../../logic/format.dart';
 import '../../logic/rules.dart';
 import '../app.dart';
+import '../camera.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'catat.dart';
@@ -71,15 +72,15 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     final buttons = <Widget>[];
     if (s.canAddField && ['berjalan', 'komplain'].contains(status)) {
       buttons.add(Btn('Catat laporan hari ini', icon: Icons.assignment_outlined, onPressed: () => push(context, EntryScreen(kind: 'laporan', id: id))));
-      buttons.add(Btn('Tambah foto', icon: Icons.photo_camera_outlined, kind: BtnKind.outline, onPressed: () => push(context, EntryScreen(kind: 'foto', id: id))));
+      buttons.add(Btn('Tambah foto', icon: Icons.photo_camera_outlined, kind: BtnKind.outline, onPressed: () => openCamera(context, p)));
     } else if (s.canEditProject && status != 'batal') {
       final next = {'survei': 'penawaran', 'penawaran': 'berjalan'}[status];
       if (next != null) {
         buttons.add(Btn('Lanjut ke tahap ${stages[next]}', trailing: Icons.arrow_forward, onPressed: () => _setStage(context, p, next)));
       }
-      buttons.add(Btn('Tambah foto', icon: Icons.photo_camera_outlined, kind: BtnKind.outline, onPressed: () => push(context, EntryScreen(kind: 'foto', id: id))));
+      buttons.add(Btn('Tambah foto', icon: Icons.photo_camera_outlined, kind: BtnKind.outline, onPressed: () => openCamera(context, p)));
     } else if (s.canAddField) {
-      buttons.add(Btn('Tambah foto', icon: Icons.photo_camera_outlined, kind: BtnKind.outline, onPressed: () => push(context, EntryScreen(kind: 'foto', id: id))));
+      buttons.add(Btn('Tambah foto', icon: Icons.photo_camera_outlined, kind: BtnKind.outline, onPressed: () => openCamera(context, p)));
     }
     // Mandor tidak punya kartu anggaran, jadi tombol pembelian berdiri sendiri
     if (!s.canSeeFinance && s.canAddPurchase && status != 'batal') {
@@ -92,7 +93,18 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     return AppPage(
       title: p['code'] != null ? txt(p['code']) : 'Proyek',
       onRefresh: () => s.refreshProject(id, force: true),
-      actions: [IconButton(onPressed: () => _more(context, p), icon: const Icon(Icons.more_vert), tooltip: 'Pilihan lain')],
+      actions: [
+        IconButton(
+          onPressed: () {
+            final was = s.isPinned(id);
+            s.togglePin(id);
+            toast(context, was ? 'Dilepas dari Beranda' : 'Disematkan di Beranda');
+          },
+          icon: Icon(s.isPinned(id) ? Icons.push_pin : Icons.push_pin_outlined, color: s.isPinned(id) ? pal.accent : null),
+          tooltip: s.isPinned(id) ? 'Lepas dari Beranda' : 'Sematkan di Beranda',
+        ),
+        IconButton(onPressed: () => _more(context, p), icon: const Icon(Icons.more_vert), tooltip: 'Pilihan lain'),
+      ],
       children: [
         const OfflineNote(),
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

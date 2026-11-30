@@ -96,6 +96,21 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
         const OfflineNote(),
+        // proyek disematkan: akses cepat
+        if (s.pinned.isNotEmpty)
+          ListCard(
+            title: 'Disematkan',
+            trailing: Icon(Icons.push_pin, size: 20, color: p.accent),
+            rows: [
+              for (final x in s.pinned)
+                ListRow(
+                  title: txt(x['name']),
+                  sub: [stages[x['status']] ?? '', if (deal.contains(x['status'])) '${prog(x)}%'].where((e) => e.isNotEmpty).join(' · '),
+                  trailing: Pill.cond(s.cond(x), short: true),
+                  onTap: () => push(context, ProjectDetailScreen(id: txt(x['id']))),
+                ),
+            ],
+          ),
         // kartu utama gelap
         Container(
           padding: const EdgeInsets.all(20),

@@ -149,6 +149,7 @@ class Store extends ChangeNotifier {
     final at = await db.get(_k('last-refresh'));
     lastRefresh = at is String ? DateTime.tryParse(at) : null;
     _ops = await db.ops(ns!);
+    await _loadPins();
     _invalidate();
   }
 
@@ -270,6 +271,26 @@ class Store extends ChangeNotifier {
       if (isNetworkError(e)) _setOnline(false);
     }
     notifyListeners();
+  }
+
+  // ---------------------------------------------------------- proyek disematkan (akses cepat di Beranda, per HP)
+  List<String> _pins = [];
+
+  Future<void> _loadPins() async {
+    final sp = await SharedPreferences.getInstance();
+    _pins = sp.getStringList('efata_pins:$ns') ?? [];
+  }
+
+  bool isPinned(String id) => _pins.contains(id);
+
+  /// Proyek disematkan, urut sesuai waktu disematkan (terbaru di atas).
+  List<Rec> get pinned => _pins.reversed.map(project).whereType<Rec>().toList();
+
+  Future<void> togglePin(String id) async {
+    _pins = isPinned(id) ? (_pins.where((x) => x != id).toList()) : [..._pins, id];
+    notifyListeners();
+    final sp = await SharedPreferences.getInstance();
+    await sp.setStringList('efata_pins:$ns', _pins);
   }
 
   // ---------------------------------------------------------- baca (+ data antrean)

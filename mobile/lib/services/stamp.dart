@@ -25,7 +25,8 @@ String stampTime(DateTime d) {
 class StampData {
   final List<String> lines;
   final LatLngAcc? at;
-  const StampData(this.lines, this.at);
+  final bool showMap;
+  const StampData(this.lines, this.at, {this.showMap = true});
 }
 
 class StampedPhoto {
@@ -147,7 +148,7 @@ Future<(Uint8List, Uint8List)> stampPhoto(Uint8List src, StampData stamp) async 
       Paint()..filterQuality = FilterQuality.high);
   // peta kecil kiri bawah (±30% sisi pendek)
   final mapSize = (math.min(w, h) * 0.3).round();
-  final map = stamp.at == null ? null : await miniMap(stamp.at!.lat, stamp.at!.lng, mapSize);
+  final map = stamp.at == null || !stamp.showMap ? null : await miniMap(stamp.at!.lat, stamp.at!.lng, mapSize);
   if (map != null) c.drawImage(map, Offset(0, (h - mapSize).toDouble()), Paint());
   // teks putih rata kanan dengan bayangan gelap
   final fs = math.max(14.0, (math.min(w, h) / 27).roundToDouble());

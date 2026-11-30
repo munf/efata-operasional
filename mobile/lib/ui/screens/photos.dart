@@ -5,6 +5,7 @@ import '../../config.dart';
 import '../../data/store.dart';
 import '../../logic/format.dart';
 import '../app.dart';
+import '../camera.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'catat.dart';
@@ -40,7 +41,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
       children: [
         RowBetween(
           Text('Foto', style: ts(context, 24, b: true)),
-          s.canAddField ? Btn('Tambah', icon: Icons.photo_camera_outlined, kind: BtnKind.soft, small: true, onPressed: () => push(context, EntryScreen(kind: 'foto', id: widget.id))) : null,
+          s.canAddField ? Btn('Tambah', icon: Icons.photo_camera_outlined, kind: BtnKind.soft, small: true, onPressed: () => openCamera(context, p)) : null,
         ),
         ChoiceRow(children: [
           Choice('Semua', count: list.length, selected: _phase == 'semua', onTap: () => setState(() => _phase = 'semua')),
@@ -52,7 +53,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
             icon: Icons.image_outlined,
             title: 'Belum ada foto',
             body: 'Foto sebelum, selama, dan sesudah pekerjaan tersusun di sini.',
-            action: s.canAddField ? Btn('Ambil foto', onPressed: () => push(context, EntryScreen(kind: 'foto', id: widget.id))) : null,
+            action: s.canAddField ? Btn('Ambil foto', onPressed: () => openCamera(context, p)) : null,
           )
         else
           GridView.count(

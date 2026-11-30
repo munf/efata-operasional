@@ -10,6 +10,7 @@ import '../../logic/format.dart';
 import '../../logic/rules.dart';
 import '../../services/stamp.dart';
 import '../app.dart';
+import '../camera.dart';
 import '../photo_picker.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -50,7 +51,10 @@ class _DocsScreenState extends State<DocsScreen> {
     unawaited(Store.I.openProject(widget.id));
   }
 
-  void _openEntry(DocCell c) => push(context, DocEntryScreen(id: widget.id, sta: c.pt, m: c.m, fromDocs: true));
+  void _openEntry(DocCell c) {
+    final p = Store.I.project(widget.id);
+    if (p != null) openCamera(context, p, sta: c.pt, milestone: c.m);
+  }
 
   void _tapCell(DocCell c, DocStatus doc, Map<String, Rec> byId) {
     final s = Store.I;

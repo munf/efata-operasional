@@ -12,6 +12,7 @@ import '../data/store.dart';
 import '../logic/format.dart';
 import '../services/gps.dart';
 import '../services/stamp.dart';
+import 'camera.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -26,8 +27,19 @@ class StampCtx {
 }
 
 class PickedPhoto {
-  PickedPhoto(this.file, this.source, this.when) : pos = Gps.quick();
-  final XFile file;
+  PickedPhoto(XFile this.file, this.source, this.when)
+      : pos = Gps.quick(),
+        fixed = false;
+  /// Foto dari Kamera Efata: capnya sudah final (diatur di kamera), tidak dibuat ulang.
+  PickedPhoto.fixed(StampedPhoto s)
+      : file = null,
+        source = s.source,
+        when = s.when,
+        pos = Future.value(s.pos),
+        fixed = true,
+        ready = s;
+  final XFile? file;
+  final bool fixed;
   final String source; // kamera · galeri
   final DateTime when;
   final Future<LatLngAcc?> pos;
@@ -51,10 +63,14 @@ class PhotoPickerController extends ChangeNotifier {
 
   bool get isEmpty => items.isEmpty;
 
-  Future<void> pickCamera() async {
-    final f = await _picker.pickImage(source: ImageSource.camera, maxWidth: 1600, maxHeight: 1600, imageQuality: 92);
-    if (f == null) return;
-    _add([PickedPhoto(f, 'kamera', DateTime.now())]);
+  Future<void> pickCamera(BuildContext context) async {
+    final ctx = stamp();
+    final shots = await takeWithCamera(
+        context, CamConfig(project: ctx.project, fixedLast: ctx.lastLine, fixedPos: ctx.fixedPos ? ctx.pos : null, single: single));
+    if (shots.isEmpty) return;
+    if (single) items.clear();
+    items.addAll(shots.map(PickedPhoto.fixed).take(single ? 1 : shots.length));
+    notifyListeners();
   }
 
   Future<void> pickGallery() async {
@@ -100,6 +116,7 @@ class PhotoPickerController extends ChangeNotifier {
   }
 
   Future<StampedPhoto> stamped(PickedPhoto p) async {
+    if (p.fixed) return p.ready!;
     final ctx = stamp();
     final pos = ctx.fixedPos ? ctx.pos : await p.pos;
     final pr = ctx.project;
@@ -107,7 +124,7 @@ class PhotoPickerController extends ChangeNotifier {
     if (p._job == null || p._key != key) {
       p._key = key;
       p._job = () async {
-        p.raw ??= await p.file.readAsBytes();
+        p.raw ??= await p.file!.readAsBytes();
         final s = await buildStamp(pr, pos, p.when, ctx.lastLine);
         final (jpg, thumb) = await stampPhoto(p.raw!, s);
         return StampedPhoto(jpg, thumb, pos, p.when, p.source);
@@ -117,6 +134,7 @@ class PhotoPickerController extends ChangeNotifier {
   }
 
   void _render(PickedPhoto p) {
+    if (p.fixed) return;
     p.ready = null;
     p.failed = false;
     notifyListeners();
@@ -162,7 +180,7 @@ class PhotoPickerField extends StatelessWidget {
         final p = context.pal;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Duo(
-            Btn('Kamera', icon: Icons.photo_camera_outlined, kind: BtnKind.soft, onPressed: () => _guard(context, ctl.pickCamera)),
+            Btn('Kamera', icon: Icons.photo_camera_outlined, kind: BtnKind.soft, onPressed: () => _guard(context, () => ctl.pickCamera(context))),
             Btn('Galeri', icon: Icons.photo_library_outlined, kind: BtnKind.outline, onPressed: () => _guard(context, ctl.pickGallery)),
           ),
           if (ctl.items.isNotEmpty && hint)
@@ -223,7 +241,7 @@ class PhotoPickerField extends StatelessWidget {
               ),
             );
           },
-          child: it.ready != null ? Image.memory(it.ready!.thumb, fit: BoxFit.cover, gaplessPlayback: true) : Image.file(File(it.file.path), fit: BoxFit.cover, cacheWidth: 360),
+          child: it.ready != null ? Image.memory(it.ready!.thumb, fit: BoxFit.cover, gaplessPlayback: true) : Image.file(File(it.file!.path), fit: BoxFit.cover, cacheWidth: 360),
         ),
         if (it.ready == null)
           Positioned(
