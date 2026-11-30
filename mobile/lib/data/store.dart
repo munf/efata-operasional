@@ -38,7 +38,17 @@ class Store extends ChangeNotifier {
   // ---------------------------------------------------------- sesi
   Rec? user; // profil: id, email, full_name, role
   String? ns;
-  String get role => txt(user?['role']);
+  String get realRole => txt(user?['role']);
+
+  /// Admin bisa melihat aplikasi persis seperti mandor (untuk memeriksa tampilan).
+  /// Data yang dicatat selama pratinjau tetap tersimpan atas nama akun admin.
+  bool previewMandor = false;
+  void setPreviewMandor(bool v) {
+    previewMandor = v && realRole == 'admin';
+    notifyListeners();
+  }
+
+  String get role => previewMandor && realRole == 'admin' ? 'mandor' : realRole;
   bool get isAdmin => role == 'admin';
   bool get canSurvey => isAdmin;
   bool get canEditProject => isAdmin;

@@ -53,11 +53,10 @@ const expCat = {
 };
 const fundSource = {'kas': 'Kas', 'pribadi': 'Uang pribadi', 'kasbon': 'Kasbon'};
 const payMethod = {'tunai': 'Tunai', 'transfer': 'Transfer'};
-const roles = {'admin': 'Admin', 'mandor': 'Mandor', 'viewer': 'Keluarga'};
+const roles = {'admin': 'Admin', 'mandor': 'Mandor'};
 const roleHint = {
   'admin': 'Survei, ubah proyek, keuangan, tim',
   'mandor': 'Foto dan laporan. Tidak melihat nilai kontrak dan keuangan.',
-  'viewer': 'Melihat semua termasuk keuangan, tanpa mengubah',
 };
 const deal = ['berjalan', 'selesai', 'komplain'];
 const defaultMilestones = [0, 25, 50, 100];

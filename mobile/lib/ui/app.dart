@@ -211,6 +211,26 @@ class MainShell extends StatelessWidget {
           body: SafeArea(
             bottom: false,
             child: Column(children: [
+              if (s.previewMandor)
+                Material(
+                  color: context.pal.accentSoft,
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    padding: const EdgeInsets.fromLTRB(20, 4, 8, 4),
+                    child: Row(children: [
+                      Icon(Icons.visibility_outlined, size: 20, color: context.pal.accentSoftInk),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text('Pratinjau tampilan Mandor', style: ts(context, 14, b: true, color: context.pal.accentSoftInk))),
+                      TextButton(
+                        onPressed: () {
+                          s.setPreviewMandor(false);
+                          Nav.go(context, 'beranda');
+                        },
+                        child: Text('Kembali ke Admin', style: ts(context, 14, b: true, color: context.pal.accentSoftInk)),
+                      ),
+                    ]),
+                  ),
+                ),
               const SyncBar(),
               Expanded(child: IndexedStack(index: i, children: [for (final t in tabs) t.$5])),
             ]),

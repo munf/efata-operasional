@@ -71,6 +71,14 @@ class AccountScreen extends StatelessWidget {
               trailing: Icon(Icons.chevron_right, color: pal.text2),
               onTap: () => push(context, const TeamScreen()),
             ),
+          if (s.realRole == 'admin')
+            ListRow(
+              leading: Icon(Icons.visibility_outlined, color: pal.accent),
+              title: 'Lihat sebagai Mandor',
+              sub: s.previewMandor ? 'Sedang aktif' : 'Pratinjau tampilan HP mandor',
+              trailing: Switch(value: s.previewMandor, onChanged: (v) => _preview(context, v)),
+              onTap: () => _preview(context, !s.previewMandor),
+            ),
         ]),
         AppCard(children: [
           Text('Tampilan', style: ts(context, 18, b: true)),
@@ -89,6 +97,12 @@ class AccountScreen extends StatelessWidget {
         Text('Versi aplikasi native 2.0', style: ts(context, 14, color: pal.text2), textAlign: TextAlign.center),
       ],
     );
+  }
+
+  void _preview(BuildContext context, bool on) {
+    Store.I.setPreviewMandor(on);
+    Nav.go(context, 'beranda');
+    toast(context, on ? 'Tampilan Mandor. Data yang dicatat tetap atas nama Anda.' : 'Kembali ke tampilan Admin');
   }
 
   Future<void> _logout(BuildContext context) async {
@@ -178,7 +192,7 @@ class TeamScreen extends StatelessWidget {
               ]),
               for (final u in s.profiles) _ProfileCard(key: ValueKey('profile-${txt(u['id'])}'), profile: u),
               const Note(
-                'Anggota baru ditambahkan di dashboard Supabase: Authentication → Users → Add user, centang Auto Confirm. Anggota baru otomatis berperan Keluarga.',
+                'Anggota baru ditambahkan di dashboard Supabase: Authentication → Users → Add user, centang Auto Confirm. Anggota baru otomatis berperan Mandor.',
               ),
             ],
           );
