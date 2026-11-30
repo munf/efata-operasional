@@ -651,7 +651,7 @@ class _StampCameraState extends State<StampCamera> with WidgetsBindingObserver {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
                   const SizedBox(width: 8),
-                  Text('Menyimpan $_busy foto…', style: const TextStyle(color: Colors.white, fontSize: 13)),
+                  Text('Menyiapkan foto…',style: const TextStyle(color: Colors.white, fontSize: 13)),
                 ]),
               ),
             ),
