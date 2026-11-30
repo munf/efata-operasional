@@ -84,6 +84,25 @@ class _StampCameraState extends State<StampCamera> with WidgetsBindingObserver {
   LatLngAcc? _mapAt;
 
   _StampPrefs _prefs = _StampPrefs();
+  bool _land = false; // foto mendatar (diingat di HP)
+
+  Future<void> _loadLand() async {
+    final sp = await SharedPreferences.getInstance();
+    if (sp.getBool('efata_cam_land') == true && mounted) _setLand(true, save: false);
+  }
+
+  /// Tegak / Mendatar: layar & hasil foto dikunci ke arah itu (tidak bergantung putar-otomatis HP).
+  Future<void> _setLand(bool v, {bool save = true}) async {
+    setState(() => _land = v);
+    await SystemChrome.setPreferredOrientations([v ? DeviceOrientation.landscapeLeft : DeviceOrientation.portraitUp]);
+    try {
+      await _cam?.lockCaptureOrientation(v ? DeviceOrientation.landscapeLeft : DeviceOrientation.portraitUp);
+    } catch (_) {}
+    if (save) {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setBool('efata_cam_land', v);
+    }
+  }
   double? _sta;
   int? _m;
 
@@ -115,6 +134,7 @@ class _StampCameraState extends State<StampCamera> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    _loadLand();
     if (_staOn) {
       final pts = _pts;
       _sta = cfg.sta == null ? pts.first : pts.reduce((b, c) => (c! - cfg.sta!).abs() < (b! - cfg.sta!).abs() ? c : b);
@@ -162,6 +182,10 @@ class _StampCameraState extends State<StampCamera> with WidgetsBindingObserver {
       final back = cams.firstWhere((c) => c.lensDirection == CameraLensDirection.back, orElse: () => cams.first);
       final c = CameraController(back, ResolutionPreset.veryHigh, enableAudio: false, imageFormatGroup: ImageFormatGroup.jpeg);
       await c.initialize();
+      // Hasil foto mengikuti pilihan Tegak/Mendatar, bukan posisi HP
+      try {
+        await c.lockCaptureOrientation(_land ? DeviceOrientation.landscapeLeft : DeviceOrientation.portraitUp);
+      } catch (_) {}
       await c.setFlashMode(_flash);
       if (!mounted) {
         await c.dispose();
@@ -452,11 +476,23 @@ class _StampCameraState extends State<StampCamera> with WidgetsBindingObserver {
       child: Scaffold(
         backgroundColor: Colors.black,
         body: SafeArea(
-          child: Column(children: [
-            _topBar(),
-            Expanded(child: Center(child: _preview(now))),
-            _controls(),
-          ]),
+          child: _land
+              // Mendatar: pratinjau di kiri, tombol di kanan
+              ? Row(children: [
+                  Expanded(child: Center(child: _preview(now))),
+                  SizedBox(
+                    width: 250,
+                    child: Column(children: [
+                      _topBar(),
+                      Expanded(child: SingleChildScrollView(child: _controls())),
+                    ]),
+                  ),
+                ])
+              : Column(children: [
+                  _topBar(),
+                  Expanded(child: Center(child: _preview(now))),
+                  _controls(),
+                ]),
         ),
       ),
     );
@@ -491,6 +527,11 @@ class _StampCameraState extends State<StampCamera> with WidgetsBindingObserver {
           },
           icon: Icon(_flash == FlashMode.off ? Icons.flash_off : _flash == FlashMode.auto ? Icons.flash_auto : Icons.flash_on, color: Colors.white),
         ),
+        IconButton(
+          onPressed: () => _setLand(!_land),
+          icon: Icon(_land ? Icons.stay_current_portrait : Icons.stay_current_landscape, color: Colors.white),
+          tooltip: _land ? 'Foto tegak' : 'Foto mendatar',
+        ),
         IconButton(onPressed: _editStamp, icon: const Icon(Icons.edit_note, color: Colors.white), tooltip: 'Ubah tulisan cap'),
       ]),
     );
@@ -512,7 +553,7 @@ class _StampCameraState extends State<StampCamera> with WidgetsBindingObserver {
     }
     if (c == null || !c.value.isInitialized) return const CircularProgressIndicator(color: Colors.white);
     // Pratinjau tegak: rasio kamera dibalik
-    final ratio = 1 / c.value.aspectRatio;
+    final ratio = _land ? c.value.aspectRatio : 1 / c.value.aspectRatio;
     final lines = _lines(now);
     return AspectRatio(
       aspectRatio: ratio,
