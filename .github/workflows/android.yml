@@ -65,12 +65,23 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload.keystore
+            echo "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > android/app/upload.keystore
+            # Spasi / baris baru yang ikut tersalin dari Notepad dibuang
+            trim() { printf '%s' "$1" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
+            SP=$(trim "$KEYSTORE_PASSWORD"); KP=$(trim "$KEY_PASSWORD"); KA=$(trim "$KEY_ALIAS")
+            [ -z "$KP" ] && KP="$SP"
+            # Nama alias dibaca langsung dari keystore bila isian alias tidak cocok
+            ALIASES=$(keytool -list -v -keystore android/app/upload.keystore -storepass "$SP" 2>/dev/null | sed -n 's/^Alias name: //p')
+            if [ -z "$ALIASES" ]; then echo "::error::Keystore tidak bisa dibuka. Periksa ANDROID_KEYSTORE_BASE64 dan ANDROID_KEYSTORE_PASSWORD."; exit 1; fi
+            if ! printf '%s\n' "$ALIASES" | grep -qxF "$KA"; then
+              echo "Isian ANDROID_KEY_ALIAS tidak cocok; memakai alias yang ada di keystore."
+              KA=$(printf '%s\n' "$ALIASES" | head -1)
+            fi
             {
               echo "storeFile=upload.keystore"
-              echo "storePassword=$KEYSTORE_PASSWORD"
-              echo "keyAlias=$KEY_ALIAS"
-              echo "keyPassword=$KEY_PASSWORD"
+              echo "storePassword=$SP"
+              echo "keyAlias=$KA"
+              echo "keyPassword=$KP"
             } > android/key.properties
             echo "SIGNED=rilis" >> "$GITHUB_ENV"
           else
