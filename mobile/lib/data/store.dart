@@ -5,7 +5,6 @@
 //     pengiriman berjalan sendiri saat ada sinyal (juga saat aplikasi ditutup).
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
