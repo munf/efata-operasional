@@ -5,6 +5,12 @@
 const supabaseUrl = 'https://qcsvgzhdqyclmajynszo.supabase.co';
 const supabaseKey = 'sb_publishable_C7_n3e1dx0u9e3_61dl7LQ_7w_-TeF7';
 
+// Akun mandor bersama: APK masuk otomatis sebagai mandor tanpa login.
+// Diisi saat build dari secret GitHub MANDOR_EMAIL & MANDOR_PASSWORD (tidak pernah ada di kode).
+const mandorEmail = String.fromEnvironment('MANDOR_EMAIL');
+const mandorPassword = String.fromEnvironment('MANDOR_PASSWORD');
+const sharedMandor = mandorEmail != '' && mandorPassword != '';
+
 // Identitas aplikasi untuk layanan peta OpenStreetMap (wajib menurut aturan layanan)
 const appUserAgent = 'EfataOps/2.0 (com.efatagroup.ops)';
 

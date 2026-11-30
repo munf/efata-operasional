@@ -574,6 +574,8 @@
     manageTeam: () => role() === 'admin',
   };
   const nameOf = id => { const p = state.profiles.find(x => x.id === id); return p ? (p.full_name || p.email) : ''; };
+  // Nama pencatat: nama yang diketik di HP (akun mandor bersama) atau nama akun
+  const byName = r => (r && r.reporter_name) || nameOf(r && r.created_by);
   const scoped = () => state.company ? state.projects.filter(p => p.company === state.company) : state.projects;
   const projById = id => state.projects.find(p => p.id === id);
   const fOf = id => state.fx[id] || ZERO;
@@ -1009,7 +1011,7 @@
     if (!list.length) return '<p class="empty">Belum ada laporan.</p>';
     return `<div class="rows">${list.map(r => {
       const p = projById(r.project_id);
-      const meta = [relDay(r.report_date), nameOf(r.created_by), r.workers != null ? `${r.workers} pekerja` : '', r.progress != null ? `progres ${r.progress}%` : ''].filter(Boolean).join(' · ');
+      const meta = [relDay(r.report_date), byName(r), r.workers != null ? `${r.workers} pekerja` : '', r.progress != null ? `progres ${r.progress}%` : ''].filter(Boolean).join(' · ');
       return `<${withProject ? `button class="row" data-open="${esc(r.project_id)}"` : 'div class="row"'}>
         <span class="grow" style="gap:4px">
           <span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${r.kind === 'komplain' ? pill({ key: 'bad', word: 'Komplain' }) : ''}${withProject ? `<span class="t16 s clamp1">${esc(p ? p.name : 'Proyek')}</span>` : ''}</span>
@@ -1241,7 +1243,7 @@
           ${complaints.length ? `<div class="rows">${complaints.map(p => {
             const r = reps.find(x => x.project_id === p.id && x.kind === 'komplain');
             return `<button class="row" data-open="${esc(p.id)}"><span class="grow" style="gap:4px"><span>${pill(kondisi(p))}</span><span class="t16 s">${esc(p.name)}</span>
-              ${r ? `<span class="t14">${esc(r.work_done || '')}</span>${r.issues ? `<span class="t14"><span class="wait-txt s">Rencana:</span> ${esc(r.issues)}</span>` : ''}<span class="t14 sec">Dicatat ${esc(relDay(r.report_date))}${nameOf(r.created_by) ? ' oleh ' + esc(nameOf(r.created_by)) : ''}</span>` : '<span class="t14 sec">Belum ada catatan komplain.</span>'}
+              ${r ? `<span class="t14">${esc(r.work_done || '')}</span>${r.issues ? `<span class="t14"><span class="wait-txt s">Rencana:</span> ${esc(r.issues)}</span>` : ''}<span class="t14 sec">Dicatat ${esc(relDay(r.report_date))}${byName(r) ? ' oleh ' + esc(byName(r)) : ''}</span>` : '<span class="t14 sec">Belum ada catatan komplain.</span>'}
             </span>${icon('next', 20)}</button>`;
           }).join('')}</div>` : `<p class="empty">${shapeSvg('ok', 14)} Tidak ada komplain terbuka.</p>`}
         </section>
@@ -1407,7 +1409,7 @@
           <div>
             ${kv('Waktu foto', esc(fmtDateTime(x.taken_at)))}
             ${kv('Asal foto', esc(SOURCES[x.source] || x.source || ''))}
-            ${kv('Dicatat oleh', esc(nameOf(x.created_by)))}
+            ${kv('Dicatat oleh', esc(byName(x)))}
             ${hasCoord(x) ? kv('Lokasi foto', `<a class="or" href="${esc(gmaps(x.lat, x.lng))}" target="_blank" rel="noopener">${esc(coordStr(x.lat, x.lng))} ↗</a>`) : ''}
             ${x._pending ? kv('Status', 'Belum terkirim') : ''}
             ${!editable && x.caption ? kv('Keterangan', esc(x.caption)) : ''}
@@ -1762,7 +1764,7 @@
       kv('Dokumentasi', esc(p.sta_enabled ? `Per STA ${fmtSta(p.sta_start_m || 0)}, tiap ${num(p.sta_interval_m || 25)} m · tahap ${milestonesOf(p).join('/')}%` : milestonesOf(p).length ? `Seluruh proyek · tahap ${milestonesOf(p).join('/')}%` : 'Tanpa foto wajib')),
       kv('Mulai', p.start_date ? esc(fmtDate(p.start_date)) : ''),
       kv('Target selesai', p.target_date ? esc(fmtDate(p.target_date)) : ''),
-      kv('Dicatat', esc(`${fmtDate(p.created_at)}${nameOf(p.created_by) ? ' oleh ' + nameOf(p.created_by) : ''}`)),
+      kv('Dicatat', esc(`${fmtDate(p.created_at)}${byName(p) ? ' oleh ' + byName(p) : ''}`)),
       kv('Catatan', esc(p.notes || '')),
     ].join('');
     // Perlu perhatian di proyek ini
@@ -1883,7 +1885,7 @@
   function timelineItems(p) {
     const items = [];
     const push = o => items.push(Object.assign({ sort: new Date(atOf(o.at)).getTime(), day: dayKey(o.at) }, o));
-    push({ at: p.created_at, type: 'tahap', title: 'Proyek dicatat', sub: nameOf(p.created_by) ? 'oleh ' + nameOf(p.created_by) : '' });
+    push({ at: p.created_at, type: 'tahap', title: 'Proyek dicatat', sub: byName(p) ? 'oleh ' + byName(p) : '' });
     state.events.filter(e => e.project_id === p.id).forEach(e => push({
       at: e.at, type: 'tahap', title: `Tahap ${e.from_status ? STAGES[e.from_status] + ' → ' : ''}${STAGES[e.to_status] || e.to_status}`,
       sub: [nameOf(e.by) ? 'oleh ' + nameOf(e.by) : '', e._pending ? 'belum terkirim' : ''].filter(Boolean).join(' · '),
@@ -1902,13 +1904,13 @@
       const staTxt = stas.length ? ' · STA ' + stas.slice(0, 4).map(fmtSta).join(', ') + (stas.length > 4 ? ` +${stas.length - 4} titik` : '') : '';
       const title = x0.milestone != null ? `${list.length} foto dokumentasi ${x0.milestone}%${staTxt}` : `${list.length} foto ${(PHASES[x0.phase] || '').toLowerCase()}${list.length === 1 && x0.caption ? ' · ' + x0.caption : ''}`;
       push({ at: list.reduce((a, x) => String(x.taken_at) > a ? String(x.taken_at) : a, ''), type: 'foto', title, photos: list, stas,
-        sub: Array.from(new Set(list.map(x => nameOf(x.created_by)).filter(Boolean))).join(', ') + (list.some(x => x.source === 'laptop') ? ' · ada dari laptop' : '') });
+        sub: Array.from(new Set(list.map(x => byName(x)).filter(Boolean))).join(', ') + (list.some(x => x.source === 'laptop') ? ' · ada dari laptop' : '') });
     });
     (state.pd ? state.pd.reports : []).forEach(r => {
       const at = r.created_at && dayOf(r.created_at) === r.report_date ? r.created_at : r.report_date;
       push({ at, type: r.kind === 'komplain' ? 'komplain' : 'laporan', rep: r,
         title: r.kind === 'komplain' ? 'Komplain klien' : `Laporan harian${r.progress != null ? ` · progres ${r.progress}%` : ''}${r.workers != null ? ` · ${r.workers} pekerja` : ''}`,
-        sub: [nameOf(r.created_by) ? 'oleh ' + nameOf(r.created_by) : '', r._pending ? 'belum terkirim' : ''].filter(Boolean).join(' · '),
+        sub: [byName(r) ? 'oleh ' + byName(r) : '', r._pending ? 'belum terkirim' : ''].filter(Boolean).join(' · '),
         body: [r.work_done, r.issues ? `${r.kind === 'komplain' ? 'Rencana' : 'Kendala'}: ${r.issues}` : ''].filter(Boolean) });
     });
     (state.materials || []).filter(m => m.project_id === p.id && m.status === 'tiba' && m.arrived_at).forEach(m => push({
@@ -1920,7 +1922,7 @@
       }));
       state.fin.expenses.filter(x => x.project_id === p.id).forEach(x => push({
         at: x.spent_at, type: 'uang', exp: x, title: `Pembelian: ${x.description || EXP_CAT[x.category] || ''}`, amount: '−' + rupiahShort(x.amount),
-        sub: [EXP_CAT[x.category], x.supplier, nameOf(x.created_by) ? 'oleh ' + nameOf(x.created_by) : ''].filter(Boolean).join(' · '),
+        sub: [EXP_CAT[x.category], x.supplier, byName(x) ? 'oleh ' + byName(x) : ''].filter(Boolean).join(' · '),
       }));
     }
     return items.sort((a, b) => b.sort - a.sort);
@@ -2022,7 +2024,7 @@
           { key: 'w', label: 'Pekerja', r: true, desc: true, val: r => r.workers, html: r => r.workers != null ? r.workers : '–' },
           { key: 'done', label: 'Pekerjaan / keluhan', cls: 'wide', val: r => r.work_done || '', html: r => `<span class="clamp2">${esc(r.work_done || '')}</span>` },
           { key: 'iss', label: 'Kendala / rencana', cls: 'wide', val: r => r.issues || '', html: r => `<span class="clamp2">${esc(r.issues || '')}</span>` },
-          { key: 'by', label: 'Oleh', cls: 'nw', val: r => nameOf(r.created_by), html: r => esc(nameOf(r.created_by)) + (r._pending ? ' <span class="sec">· belum terkirim</span>' : '') },
+          { key: 'by', label: 'Oleh', cls: 'nw', val: r => byName(r), html: r => esc(byName(r)) + (r._pending ? ' <span class="sec">· belum terkirim</span>' : '') },
         ],
       });
     };
@@ -2038,7 +2040,7 @@
     modal({
       title: r ? (k ? 'Komplain klien' : 'Laporan harian') + ' · ' + fmtDate(r.report_date) : (k ? 'Catat komplain klien' : 'Catat laporan harian'),
       submit: r ? 'Simpan perubahan' : (k ? 'Simpan komplain' : 'Simpan laporan'),
-      body: `<p class="t14 sec">${esc(p.name)}${r && nameOf(r.created_by) ? ' · dicatat ' + esc(nameOf(r.created_by)) : ''}</p>
+      body: `<p class="t14 sec">${esc(p.name)}${r && byName(r) ? ' · dicatat ' + esc(byName(r)) : ''}</p>
         <div class="grid g3 tight">
           ${fld('r-d', 'Tanggal', `<input id="r-d" type="date" value="${esc(r ? r.report_date : today())}" max="${today()}" ${ro}>`)}
           ${k ? '' : fld('r-p', 'Progres keseluruhan (%)', `<input id="r-p" type="number" min="0" max="100" step="1" value="${r ? (r.progress != null ? r.progress : '') : (p.progress || 0)}" ${ro}>`, r ? '' : `Sebelumnya ${p.progress || 0}%`)}
@@ -2269,7 +2271,7 @@
       foot: exps.length ? { amount: esc(rupiah(exps.reduce((a, x) => a + (Number(x.amount) || 0), 0))) } : null,
       cols: [
         { key: 'date', label: 'Tanggal', cls: 'nw', val: x => x.spent_at, html: x => esc(fmtDate(x.spent_at)) },
-        { key: 'desc', label: 'Uraian', cls: 'wide', val: x => x.description || '', html: x => `<div class="grow"><span class="s clamp1">${esc(x.description || EXP_CAT[x.category] || '')}</span><span class="t14 sec clamp1">${esc([x.supplier, nameOf(x.created_by)].filter(Boolean).join(' · '))}${x._pending ? ' · belum terkirim' : ''}</span></div>` },
+        { key: 'desc', label: 'Uraian', cls: 'wide', val: x => x.description || '', html: x => `<div class="grow"><span class="s clamp1">${esc(x.description || EXP_CAT[x.category] || '')}</span><span class="t14 sec clamp1">${esc([x.supplier, byName(x)].filter(Boolean).join(' · '))}${x._pending ? ' · belum terkirim' : ''}</span></div>` },
         { key: 'cat', label: 'Kategori', val: x => x.category, html: x => esc(EXP_CAT[x.category] || x.category) },
         { key: 'pm', label: 'Bayar', cls: 'nw', val: x => x.payment_method || '', html: x => esc([PAY_METHOD[x.payment_method], FUND[x.fund_source]].filter(Boolean).join(' · ')) },
         { key: 'rc', label: 'Struk', val: x => x.receipt_path || x._receiptUrl ? 1 : 0, html: x => x.receipt_path || x._receiptUrl ? (can.seeFinance() ? `<button type="button" class="btn ghost sm" data-rc="${esc(x.id)}">${icon('image', 18)}Lihat</button>` : 'Ada') : '<span class="sec">–</span>' },
@@ -2714,7 +2716,7 @@
     const docPhotos = [];
     doc.pts.forEach(pt => doc.ms.forEach(m => { const cl = doc.cells[cellKey(pt, m)]; cellInfo(cl, doc).list.slice().reverse().forEach(x => docPhotos.push(x)); }));
     const otherPhotos = ph.filter(x => x.milestone == null).sort((a, b) => String(a.taken_at).localeCompare(String(b.taken_at)));
-    const figure = x => `<figure>${x.url ? `<img src="${esc(x.thumb || x.url)}" alt="">` : '<div class="rp-noimg">Foto belum terkirim</div>'}<figcaption><b>${esc(photoLabel(x))}</b><span>${esc(fmtDateTime(x.taken_at))}${nameOf(x.created_by) ? ' · ' + esc(nameOf(x.created_by)) : ''}${x.source === 'laptop' ? ' · dari laptop' : ''}${doc.flags[x.id] ? ' · perlu dicek' : ''}</span></figcaption></figure>`;
+    const figure = x => `<figure>${x.url ? `<img src="${esc(x.thumb || x.url)}" alt="">` : '<div class="rp-noimg">Foto belum terkirim</div>'}<figcaption><b>${esc(photoLabel(x))}</b><span>${esc(fmtDateTime(x.taken_at))}${byName(x) ? ' · ' + esc(byName(x)) : ''}${x.source === 'laptop' ? ' · dari laptop' : ''}${doc.flags[x.id] ? ' · perlu dicek' : ''}</span></figcaption></figure>`;
     let money = '';
     if (can.seeFinance()) {
       const f = fOf(p.id), pays = (state.fin ? state.fin.payments : []).filter(x => x.project_id === p.id).sort((a, b) => a.paid_at.localeCompare(b.paid_at));
@@ -2760,13 +2762,13 @@
         ${!docPhotos.length && !otherPhotos.length ? '<p class="rp-note">Belum ada foto.</p>' : ''}
       </section>
       <section class="rp-sec" data-rs="tahap"><h2>Riwayat tahap</h2>
-        ${tbl([['Tanggal'], ['Perubahan'], ['Oleh']], [`<tr><td>${esc(fmtDateTime(p.created_at))}</td><td>Proyek dicatat</td><td>${esc(nameOf(p.created_by))}</td></tr>`].concat(ev.map(e => `<tr><td>${esc(fmtDateTime(e.at))}</td><td>${e.from_status ? esc(STAGES[e.from_status]) + ' → ' : ''}${esc(STAGES[e.to_status] || e.to_status)}</td><td>${esc(nameOf(e.by))}</td></tr>`)))}
+        ${tbl([['Tanggal'], ['Perubahan'], ['Oleh']], [`<tr><td>${esc(fmtDateTime(p.created_at))}</td><td>Proyek dicatat</td><td>${esc(byName(p))}</td></tr>`].concat(ev.map(e => `<tr><td>${esc(fmtDateTime(e.at))}</td><td>${e.from_status ? esc(STAGES[e.from_status]) + ' → ' : ''}${esc(STAGES[e.to_status] || e.to_status)}</td><td>${esc(nameOf(e.by))}</td></tr>`)))}
       </section>
       <section class="rp-sec" data-rs="laporan"><h2>Laporan harian</h2>
-        ${tbl([['Tanggal'], ['Progres', 'r'], ['Pekerja', 'r'], ['Pekerjaan'], ['Kendala'], ['Oleh']], harian.map(r => `<tr><td class="nw">${esc(fmtDate(r.report_date))}</td><td class="r">${r.progress != null ? r.progress + '%' : '–'}</td><td class="r">${r.workers != null ? r.workers : '–'}</td><td>${esc(r.work_done || '')}</td><td>${esc(r.issues || '')}</td><td>${esc(nameOf(r.created_by))}</td></tr>`))}
+        ${tbl([['Tanggal'], ['Progres', 'r'], ['Pekerja', 'r'], ['Pekerjaan'], ['Kendala'], ['Oleh']], harian.map(r => `<tr><td class="nw">${esc(fmtDate(r.report_date))}</td><td class="r">${r.progress != null ? r.progress + '%' : '–'}</td><td class="r">${r.workers != null ? r.workers : '–'}</td><td>${esc(r.work_done || '')}</td><td>${esc(r.issues || '')}</td><td>${esc(byName(r))}</td></tr>`))}
       </section>
       <section class="rp-sec" data-rs="komplain"><h2>Komplain klien</h2>
-        ${tbl([['Tanggal'], ['Keluhan'], ['Rencana perbaikan'], ['Dicatat oleh']], komplain.map(r => `<tr><td class="nw">${esc(fmtDate(r.report_date))}</td><td>${esc(r.work_done || '')}</td><td>${esc(r.issues || '')}</td><td>${esc(nameOf(r.created_by))}</td></tr>`))}
+        ${tbl([['Tanggal'], ['Keluhan'], ['Rencana perbaikan'], ['Dicatat oleh']], komplain.map(r => `<tr><td class="nw">${esc(fmtDate(r.report_date))}</td><td>${esc(r.work_done || '')}</td><td>${esc(r.issues || '')}</td><td>${esc(byName(r))}</td></tr>`))}
       </section>
       <section class="rp-sec" data-rs="material"><h2>Material</h2>
         ${tbl([['Material'], ['Jumlah', 'r'], ['Dibutuhkan'], ['Status'], ['Pemasok'], ['Catatan']], mt.list.map(m => `<tr><td>${esc(m.name)}${m.estimated ? ' <small>(perkiraan)</small>' : ''}</td><td class="r nw">${esc(num(m.qty))} ${esc(m.unit || '')}</td><td>${esc(matSchedule(m))}</td><td>${esc(MAT_STATUS[m.status])}${m.arrived_at ? ' ' + esc(fmtShort(m.arrived_at)) : ''}</td><td>${esc(m.supplier || '')}</td><td>${esc(m.notes || '')}</td></tr>`))}

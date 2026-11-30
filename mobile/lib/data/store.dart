@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../config.dart';
 import '../logic/format.dart';
 import '../logic/rules.dart';
 import 'local_db.dart';
@@ -81,9 +82,10 @@ class Store extends ChangeNotifier {
   // ---------------------------------------------------------- mulai & masuk
   /// Dipanggil saat aplikasi dibuka. Tanpa menunggu internet.
   Future<void> boot() async {
+    final prefs = await SharedPreferences.getInstance();
+    reporterName = prefs.getString('efata_reporter');
     final u = remote.currentUser;
     if (u == null) return;
-    final prefs = await SharedPreferences.getInstance();
     final cached = prefs.getString('me');
     if (cached != null) {
       final m = Map<String, dynamic>.from(jsonDecode(cached) as Map);
@@ -110,7 +112,36 @@ class Store extends ChangeNotifier {
     unawaited(refreshAll());
   }
 
-  Future<void> signOut() async {
+  // ---------------------------------------------------------- akun mandor bersama
+  /// Nama orang yang memakai HP ini (akun mandor bersama). Ikut tercatat di laporan, foto, pembelian.
+  String? reporterName;
+  bool get isSharedMandor => sharedMandor && txt(user?['email']).toLowerCase() == mandorEmail.toLowerCase();
+  bool get needsName => isSharedMandor && (reporterName ?? '').trim().isEmpty;
+
+  Future<void> setReporterName(String name) async {
+    reporterName = name.trim();
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString('efata_reporter', reporterName!);
+    notifyListeners();
+  }
+
+  Future<void> signInMandor() => signIn(mandorEmail, mandorPassword);
+
+  /// Nama pencatat sebuah baris: nama yang diketik di HP (akun bersama) atau nama akun.
+  String byName(Rec r) => txt(r['reporter_name']).isNotEmpty ? txt(r['reporter_name']) : nameOf(str(r['created_by']));
+
+  Rec _who(Rec data) => isSharedMandor && (reporterName ?? '').isNotEmpty ? {...data, 'reporter_name': reporterName} : data;
+
+  /// true: setelah keluar tampilkan formulir masuk admin (bukan masuk otomatis mandor).
+  bool wantAdminLogin = false;
+  void showAdminLogin(bool v) {
+    wantAdminLogin = v;
+    notifyListeners();
+  }
+
+  Future<void> signOut({bool toAdminLogin = false}) async {
+    wantAdminLogin = toAdminLogin;
+    previewMandor = false;
     await remote.signOut();
     _timer?.cancel();
     await _conn?.cancel();
@@ -506,9 +537,9 @@ class Store extends ChangeNotifier {
 
   Future<String> createProject(Rec data, [Rec? finance]) => _enqueue('project.create', newId(), data: data, finance: finance);
   Future<String> updateProject(String id, Rec data, [Rec? finance]) => _enqueue('project.update', id, data: data, finance: finance);
-  Future<String> addPhoto(Rec data, Uint8List blob, Uint8List? thumb) => _enqueue('photo.add', newId(), data: data, blob: blob, thumb: thumb);
-  Future<String> addReport(Rec data) => _enqueue('report.add', newId(), data: data);
-  Future<String> addExpense(Rec data, Uint8List? blob) => _enqueue('expense.add', newId(), data: data, blob: blob);
+  Future<String> addPhoto(Rec data, Uint8List blob, Uint8List? thumb) => _enqueue('photo.add', newId(), data: _who(data), blob: blob, thumb: thumb);
+  Future<String> addReport(Rec data) => _enqueue('report.add', newId(), data: _who(data));
+  Future<String> addExpense(Rec data, Uint8List? blob) => _enqueue('expense.add', newId(), data: _who(data), blob: blob);
   Future<String> addMaterial(Rec data) => _enqueue('material.add', newId(), data: data);
   Future<String> updateMaterial(String id, Rec data) => _enqueue('material.update', id, data: data);
 

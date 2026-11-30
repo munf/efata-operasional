@@ -473,3 +473,8 @@ create policy "events read" on public.project_events for select to authenticated
   using (public.app_role() is not null);
 grant select on public.project_events to authenticated;
 revoke all on public.project_events from anon;
+
+-- 9. Akun mandor bersama: nama pemegang HP ikut tercatat (sama dengan supabase/mandor-bersama.sql)
+alter table public.daily_reports  add column if not exists reporter_name text;
+alter table public.project_photos add column if not exists reporter_name text;
+alter table public.expenses       add column if not exists reporter_name text;

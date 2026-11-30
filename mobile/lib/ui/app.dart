@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import '../config.dart';
 import '../data/remote.dart';
 import '../data/store.dart';
 import '../services/background.dart';
@@ -92,8 +93,9 @@ class Root extends StatelessWidget {
         listenable: Store.I,
         builder: (context, _) {
           final s = Store.I;
-          if (s.user == null) return const LoginScreen();
+          if (s.user == null) return sharedMandor && !s.wantAdminLogin ? const MandorStartScreen() : const LoginScreen();
           if (s.role.isEmpty) return const NoRoleScreen();
+          if (s.needsName) return const NameScreen();
           return const MainShell();
         },
       );
@@ -164,10 +166,135 @@ class _LoginScreenState extends State<LoginScreen> {
           Btn(_busy ? 'Memeriksa…' : 'Masuk', busy: _busy, onPressed: _submit),
           const SizedBox(height: 16),
           Text('Masuk pertama kali butuh sinyal. Setelah itu aplikasi tetap bisa dipakai tanpa sinyal.', style: ts(context, 14, color: p.text2)),
+          if (sharedMandor) ...[
+            const SizedBox(height: 16),
+            Btn('Kembali ke mode mandor', kind: BtnKind.ghost, icon: Icons.arrow_back, onPressed: () => Store.I.showAdminLogin(false)),
+          ],
         ]),
       ),
     );
   }
+}
+
+/// Mode mandor: masuk otomatis memakai akun mandor bersama (tanpa email & kata sandi).
+class MandorStartScreen extends StatefulWidget {
+  const MandorStartScreen({super.key});
+  @override
+  State<MandorStartScreen> createState() => _MandorStartScreenState();
+}
+
+class _MandorStartScreenState extends State<MandorStartScreen> {
+  String? _err;
+  bool _busy = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _go();
+  }
+
+  Future<void> _go() async {
+    setState(() {
+      _busy = true;
+      _err = null;
+    });
+    try {
+      await Store.I.signInMandor();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _err = isNetworkError(e) ? 'Pembukaan pertama butuh sinyal internet sekali. Setelah itu aplikasi bisa dipakai tanpa sinyal.' : errMsg(e);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.fromLTRB(24, 64, 24, 24), children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: p.dark ? const EdgeInsets.all(8) : EdgeInsets.zero,
+              decoration: BoxDecoration(color: p.dark ? Colors.white : null, borderRadius: BorderRadius.circular(12)),
+              child: Image.asset('assets/logo-efata.png', height: 64),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text('Efata Ops', style: ts(context, 24, b: true)),
+          const SizedBox(height: 24),
+          if (_busy)
+            Row(children: [
+              SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: p.accent)),
+              const SizedBox(width: 12),
+              Text('Menyiapkan aplikasi…', style: ts(context, 16)),
+            ])
+          else ...[
+            Note(_err ?? '', kind: 'warn', icon: Icons.cloud_off),
+            const SizedBox(height: 16),
+            Btn('Coba lagi', icon: Icons.refresh, onPressed: _go),
+          ],
+          const SizedBox(height: 32),
+          Btn('Masuk sebagai admin', kind: BtnKind.ghost, onPressed: () => Store.I.showAdminLogin(true)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Akun mandor bersama: nama pemakai HP ditanya sekali, lalu ikut tercatat di setiap catatan.
+class NameScreen extends StatefulWidget {
+  const NameScreen({super.key});
+  @override
+  State<NameScreen> createState() => _NameScreenState();
+}
+
+class _NameScreenState extends State<NameScreen> {
+  final _name = TextEditingController();
+  String? _err;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final n = _name.text.trim();
+    if (n.length < 2) {
+      setState(() => _err = 'Tulis nama Anda dulu.');
+      return;
+    }
+    Store.I.setReporterName(n);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: SafeArea(
+          child: ListView(padding: const EdgeInsets.fromLTRB(24, 64, 24, 24), children: [
+            Text('Nama Anda', style: ts(context, 24, b: true)),
+            const SizedBox(height: 8),
+            Text('Nama ini tercatat di setiap laporan, foto, dan pembelian dari HP ini.', style: ts(context, 16, color: context.pal.text2)),
+            const SizedBox(height: 24),
+            TextField(
+              controller: _name,
+              autofocus: true,
+              textCapitalization: TextCapitalization.words,
+              style: ts(context, 18),
+              onSubmitted: (_) => _save(),
+              decoration: const InputDecoration(hintText: 'Pak Budi'),
+            ),
+            const SizedBox(height: 12),
+            ErrText(_err),
+            const SizedBox(height: 12),
+            Btn('Mulai', trailing: Icons.arrow_forward, onPressed: _save),
+          ]),
+        ),
+      );
 }
 
 class NoRoleScreen extends StatelessWidget {

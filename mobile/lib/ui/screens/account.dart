@@ -47,11 +47,11 @@ class AccountScreen extends StatelessWidget {
         const H1('Akun'),
         AppCard(children: [
           Row(children: [
-            Avatar(_displayName(u)),
+            Avatar(s.isSharedMandor ? (s.reporterName ?? 'Mandor') : _displayName(u)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_displayName(u), style: ts(context, 18, b: true)),
+                Text(s.isSharedMandor ? (s.reporterName ?? 'Mandor') : _displayName(u), style: ts(context, 18, b: true)),
                 Text('${roles[s.role] ?? 'Tanpa peran'}${email.isNotEmpty ? ' · $email' : ''}', style: ts(context, 14, color: pal.text2)),
               ]),
             ),
@@ -93,7 +93,11 @@ class AccountScreen extends StatelessWidget {
             style: ts(context, 14, color: pal.text2),
           ),
         ]),
-        Btn('Keluar', icon: Icons.logout, kind: BtnKind.danger, onPressed: () => _logout(context)),
+        if (s.isSharedMandor) ...[
+          Btn('Ganti nama di HP ini', icon: Icons.badge_outlined, kind: BtnKind.outline, onPressed: () => Store.I.setReporterName('')),
+          Btn('Masuk sebagai admin', icon: Icons.admin_panel_settings_outlined, kind: BtnKind.ghost, onPressed: () => _logout(context, toAdmin: true)),
+        ] else
+          Btn('Keluar', icon: Icons.logout, kind: BtnKind.danger, onPressed: () => _logout(context)),
         Text('Versi aplikasi native 2.0', style: ts(context, 14, color: pal.text2), textAlign: TextAlign.center),
       ],
     );
@@ -105,7 +109,7 @@ class AccountScreen extends StatelessWidget {
     toast(context, on ? 'Tampilan Mandor. Data yang dicatat tetap atas nama Anda.' : 'Kembali ke tampilan Admin');
   }
 
-  Future<void> _logout(BuildContext context) async {
+  Future<void> _logout(BuildContext context, {bool toAdmin = false}) async {
     final n = Store.I.ops.length;
     if (n > 0) {
       final ok = await confirm(
@@ -117,7 +121,7 @@ class AccountScreen extends StatelessWidget {
       if (!ok) return;
     }
     try {
-      await Store.I.signOut();
+      await Store.I.signOut(toAdminLogin: toAdmin);
     } catch (e) {
       if (context.mounted) errorToast(context, e);
     }

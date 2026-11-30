@@ -227,7 +227,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
             Text(
               [
                 relDay(lastReport['report_date']),
-                s.nameOf(str(lastReport['created_by'])),
+                s.byName(lastReport),
                 if (lastReport['kind'] == 'harian' && lastReport['workers'] != null) '${lastReport['workers']} pekerja',
                 if (lastReport['_pending'] == true) 'belum terkirim',
               ].where((e) => e.isNotEmpty).join(' · '),
@@ -455,7 +455,7 @@ class _ClientFoldState extends State<_ClientFold> {
             if (txt(p['start_date']).isNotEmpty) KV('Mulai', fmtDate(p['start_date'])),
             if (txt(p['notes']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Note(txt(p['notes']))),
             const SizedBox(height: 8),
-            Text('Dicatat ${fmtDateTime(p['created_at'])}${s.nameOf(str(p['created_by'])).isNotEmpty ? ' oleh ${s.nameOf(str(p['created_by']))}' : ''}',
+            Text('Dicatat ${fmtDateTime(p['created_at'])}${s.byName(p).isNotEmpty ? ' oleh ${s.byName(p)}' : ''}',
                 style: ts(context, 14, color: pal.text2)),
           ]),
         ),

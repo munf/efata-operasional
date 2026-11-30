@@ -377,6 +377,8 @@
     manageTeam: () => state.user && state.user.role === 'admin',
   };
   const nameOf = id => { const p = state.profiles.find(x => x.id === id); return p ? (p.full_name || p.email) : ''; };
+  // Nama pencatat: nama yang diketik di HP (akun mandor bersama) atau nama akun
+  const byName = r => (r && r.reporter_name) || nameOf(r && r.created_by);
 
   // ------------------------------------------------------------ UI dasar
   const view = () => $('#view');
@@ -1266,7 +1268,7 @@
       </section>
       <section class="card">
         <div class="row-between"><h2 class="t18 b">Laporan terakhir</h2>${reports.length ? `<a class="t14 b link-txt" href="#/proyek/${esc(p.id)}/laporan">Semua ${reports.length}</a>` : ''}</div>
-        ${lastReport ? `<span class="t14 sec">${esc(relDay(lastReport.report_date))}${nameOf(lastReport.created_by) ? ' · ' + esc(nameOf(lastReport.created_by)) : ''}${lastReport.kind === 'harian' && lastReport.workers != null ? ` · ${lastReport.workers} pekerja` : ''}</span>
+        ${lastReport ? `<span class="t14 sec">${esc(relDay(lastReport.report_date))}${byName(lastReport) ? ' · ' + esc(byName(lastReport)) : ''}${lastReport.kind === 'harian' && lastReport.workers != null ? ` · ${lastReport.workers} pekerja` : ''}</span>
           <p class="t16">${lastReport.kind === 'komplain' ? '<b class="bad-txt">Komplain:</b> ' : ''}${esc(lastReport.work_done || '')}</p>
           ${lastReport.issues ? `<div class="note warn">${icon('alert', 20)}<p>${esc(lastReport.issues)}</p></div>` : ''}`
         : `<p class="t14 sec">Belum ada laporan.</p>`}
@@ -1285,7 +1287,7 @@
           ${hasCoord(p) ? `<div class="kv"><span class="sec">Titik</span><span class="kv-actions"><span class="mono t14">${coordStr(p.lat, p.lng)}</span><button class="icon-btn" data-copy aria-label="Salin koordinat">${icon('copy', 20)}</button></span></div>` : ''}
           ${p.start_date ? `<div class="kv"><span class="sec">Mulai</span><b>${fmtDate(p.start_date)}</b></div>` : ''}
           ${p.notes ? `<div class="note demo">${icon('info', 20)}<p>${esc(p.notes)}</p></div>` : ''}
-          <p class="t14 sec">Dicatat ${fmtDateTime(p.created_at)}${nameOf(p.created_by) ? ' oleh ' + esc(nameOf(p.created_by)) : ''}</p>
+          <p class="t14 sec">Dicatat ${fmtDateTime(p.created_at)}${byName(p) ? ' oleh ' + esc(byName(p)) : ''}</p>
         </div>
       </details>
     </div>`);
@@ -1899,7 +1901,7 @@
       ${x.caption ? `<div class="kv"><span class="sec">Keterangan</span><b class="right">${esc(x.caption)}</b></div>` : ''}
       <div class="kv"><span class="sec">Waktu</span><b>${fmtDateTime(x.taken_at)}</b></div>
       ${hasCoord(x) ? `<div class="kv"><span class="sec">Lokasi foto</span><a class="b link-txt mono t14" href="${gmaps(x.lat, x.lng)}" target="_blank" rel="noopener">${coordStr(x.lat, x.lng)}</a></div>` : ''}
-      ${nameOf(x.created_by) ? `<div class="kv"><span class="sec">Oleh</span><b>${esc(nameOf(x.created_by))}</b></div>` : ''}
+      ${byName(x) ? `<div class="kv"><span class="sec">Oleh</span><b>${esc(byName(x))}</b></div>` : ''}
       <div class="stack top-gap">
         ${x.url && !x._pending ? `<a class="btn outline block" href="${esc(x.url)}" target="_blank" rel="noopener" download>${icon('download')}Unduh foto</a>` : ''}
         ${can.editProject() && !x._pending ? `<button class="btn ghost danger block" data-delph>${icon('trash')}Hapus foto</button>` : ''}
@@ -1934,7 +1936,7 @@
       ${list.length ? list.map(r => `
         <article class="card">
           <div class="card-top">
-            <div class="grow"><span class="t16 b">${r.kind === 'komplain' ? 'Komplain' : 'Laporan harian'}</span><span class="t14 sec">${esc(relDay(r.report_date))}${nameOf(r.created_by) ? ' · ' + esc(nameOf(r.created_by)) : ''}</span></div>
+            <div class="grow"><span class="t16 b">${r.kind === 'komplain' ? 'Komplain' : 'Laporan harian'}</span><span class="t14 sec">${esc(relDay(r.report_date))}${byName(r) ? ' · ' + esc(byName(r)) : ''}</span></div>
             ${r.kind === 'komplain' ? pill({ key: 'bad', word: 'Komplain' }) : r.progress != null ? `<span class="t18 b">${r.progress}%</span>` : ''}
           </div>
           ${r.work_done ? `<p class="t16">${esc(r.work_done)}</p>` : ''}

@@ -48,7 +48,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               TitleSub(
                 r['kind'] == 'komplain' ? 'Komplain' : 'Laporan harian',
                 size: 16,
-                sub: [relDay(r['report_date']), s.nameOf(str(r['created_by']))].where((e) => e.isNotEmpty).join(' · '),
+                sub: [relDay(r['report_date']), s.byName(r)].where((e) => e.isNotEmpty).join(' · '),
                 trailing: r['kind'] == 'komplain'
                     ? const Pill('bad', 'Komplain')
                     : r['progress'] != null

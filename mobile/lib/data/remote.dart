@@ -168,7 +168,12 @@ class Remote {
     try {
       await _net(sb.from(table).insert(row));
     } catch (e) {
-      if (!_dup(e)) rethrow;
+      if (_dup(e)) return;
+      // Kolom nama pencatat belum dibuat di database (SQL belum dijalankan): kirim tanpa kolom itu
+      if (row.containsKey('reporter_name') && e is PostgrestException && (e.code == 'PGRST204' || e.message.contains('reporter_name'))) {
+        return _insert(table, Map.of(row)..remove('reporter_name'));
+      }
+      rethrow;
     }
   }
 

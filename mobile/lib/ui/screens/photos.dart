@@ -127,7 +127,7 @@ Future<void> openPhoto(BuildContext context, Rec x, {List<String>? flags}) {
               onTap: () => openUrl(c, gmaps(x['lat'], x['lng'])),
               child: Text(coordStr(x['lat'], x['lng']), textAlign: TextAlign.right, style: ts(c, 14, b: true, color: pal.accent).copyWith(fontFamily: 'monospace')),
             )),
-      if (s.nameOf(str(x['created_by'])).isNotEmpty) KV('Oleh', s.nameOf(str(x['created_by']))),
+      if (s.byName(x).isNotEmpty) KV('Oleh', s.byName(x)),
       if (x['_pending'] == true) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Belum terkirim. Terkirim otomatis saat ada sinyal.', style: ts(c, 14, s: true, color: pal.warnInk))),
       if (s.canEditProject && x['_pending'] != true) ...[
         const SizedBox(height: 16),
