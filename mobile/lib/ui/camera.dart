@@ -305,7 +305,7 @@ class _StampCameraState extends State<StampCamera> with WidgetsBindingObserver {
   Future<void> _shoot() async {
     final c = _cam;
     if (c == null || !c.value.isInitialized || c.value.isTakingPicture) return;
-    if (cfg.single && (_shots.isNotEmpty || _busy > 0)) return;
+    if (_busy > 0 || _confirm != null) return; // satu foto per sesi: tunggu konfirmasi
     HapticFeedback.mediumImpact();
     final when = DateTime.now();
     try {
@@ -318,9 +318,8 @@ class _StampCameraState extends State<StampCamera> with WidgetsBindingObserver {
 
   Future<void> _gallery() async {
     final picker = ImagePicker();
-    final list = cfg.single
-        ? [await picker.pickImage(source: ImageSource.gallery, maxWidth: 1600, maxHeight: 1600, imageQuality: 92)].whereType<XFile>().toList()
-        : await picker.pickMultiImage(maxWidth: 1600, maxHeight: 1600, imageQuality: 92);
+    if (_busy > 0 || _confirm != null) return;
+    final list = [await picker.pickImage(source: ImageSource.gallery, maxWidth: 1600, maxHeight: 1600, imageQuality: 92)].whereType<XFile>().toList();
     for (final f in list) {
       var when = DateTime.now();
       try {
@@ -331,7 +330,11 @@ class _StampCameraState extends State<StampCamera> with WidgetsBindingObserver {
     }
   }
 
-  /// Cap & simpan berurutan di belakang, supaya tombol jepret tetap cepat.
+  /// Foto yang menunggu konfirmasi (Simpan / Ulangi) beserta isinya saat dipotret.
+  ({StampedPhoto shot, String phase, String caption, double? staM, int? m, String label})? _confirm;
+  bool _saving = false;
+
+  /// Beri cap, lalu tampilkan halaman konfirmasi.
   void _process(XFile f, DateTime when, String source) {
     final lines = _lines(when);
     final at = _stampAt;
@@ -341,16 +344,14 @@ class _StampCameraState extends State<StampCamera> with WidgetsBindingObserver {
     final m = _stageUi ? _m : null;
     final phase = _phase;
     final caption = _prefs.extra.trim();
+    final label = _lastLine;
     setState(() => _busy++);
     _queue = _queue.then((_) async {
       try {
         final raw = await f.readAsBytes();
         final (jpg, thumb) = await stampPhoto(raw, StampData(lines, at, showMap: showMap));
         final shot = StampedPhoto(jpg, thumb, pos, when, source);
-        if (cfg.save && project != null) {
-          await savePhotos(project!, [shot], phase, caption, staM: staM, milestone: m);
-        }
-        _shots.add(shot);
+        if (mounted) setState(() => _confirm = (shot: shot, phase: phase, caption: caption, staM: staM, m: m, label: label));
         if (source == 'kamera') {
           try {
             await File(f.path).delete();
@@ -361,23 +362,60 @@ class _StampCameraState extends State<StampCamera> with WidgetsBindingObserver {
       } finally {
         if (mounted) setState(() => _busy--);
       }
-      if (cfg.single && _shots.isNotEmpty && mounted) Navigator.of(context).pop(List<StampedPhoto>.from(_shots));
     });
   }
 
-  Future<void> _close() async {
-    if (_busy > 0) {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (c) => const AlertDialog(content: Row(children: [CircularProgressIndicator(), SizedBox(width: 16), Expanded(child: Text('Menyimpan foto…'))])),
-      );
-      await _queue;
-      if (mounted) Navigator.of(context).pop();
+  /// Simpan foto yang dikonfirmasi lalu kembali ke halaman sebelumnya.
+  Future<void> _accept() async {
+    final c = _confirm;
+    if (c == null || _saving) return;
+    setState(() => _saving = true);
+    try {
+      if (cfg.save && project != null) {
+        await savePhotos(project!, [c.shot], c.phase, c.caption, staM: c.staM, milestone: c.m);
+        if (mounted) savedToast(context, 'Foto');
+      }
+      _shots.add(c.shot);
+      if (mounted) Navigator.of(context).pop(List<StampedPhoto>.from(_shots));
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        errorToast(context, e);
+      }
     }
+  }
+
+  Future<void> _close() async {
+    if (_confirm != null) {
+      setState(() => _confirm = null); // tombol kembali di halaman konfirmasi = ulangi
+      return;
+    }
+    if (_busy > 0) await _queue;
     if (!mounted) return;
-    if (cfg.save && _shots.isNotEmpty) savedToast(context, _shots.length > 1 ? '${_shots.length} foto' : 'Foto');
     Navigator.of(context).pop(List<StampedPhoto>.from(_shots));
+  }
+
+  /// Halaman konfirmasi: foto bercap persis seperti yang akan tersimpan.
+  Widget _confirmView() {
+    final c = _confirm!;
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: Row(children: [
+          Expanded(child: Text('Periksa foto', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800))),
+          if (c.label.isNotEmpty) Text(c.label, style: const TextStyle(color: Colors.white70, fontSize: 16, fontWeight: FontWeight.w600)),
+        ]),
+      ),
+      Expanded(child: InteractiveViewer(maxScale: 5, child: Center(child: Image.memory(c.shot.jpg, fit: BoxFit.contain)))),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: Row(children: [
+          Expanded(child: Btn('Ulangi', icon: Icons.replay, kind: BtnKind.outline, onPressed: _saving ? null : () => setState(() => _confirm = null))),
+          const SizedBox(width: 12),
+          Expanded(child: Btn('Simpan', icon: Icons.check, busy: _saving, onPressed: _accept)),
+        ]),
+      ),
+    ]);
   }
 
   // ------------------------------------------------------------ ubah cap
@@ -476,7 +514,9 @@ class _StampCameraState extends State<StampCamera> with WidgetsBindingObserver {
       child: Scaffold(
         backgroundColor: Colors.black,
         body: SafeArea(
-          child: _land
+          child: _confirm != null
+              ? _confirmView()
+              : _land
               // Mendatar: pratinjau di kiri, tombol di kanan
               ? Row(children: [
                   Expanded(child: Center(child: _preview(now))),
