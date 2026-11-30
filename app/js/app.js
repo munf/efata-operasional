@@ -60,7 +60,7 @@
   const DEFAULT_MS = [0, 25, 50, 100];
   const MS_CHOICES = [0, 25, 50, 75, 100];
   const PRICE_WARN = 0.15; // peringatan bila harga naik lebih dari 15% dari pembelian terakhir
-  const ROLES = { admin: 'Admin', mandor: 'Mandor', viewer: 'Keluarga' };
+  const ROLES = { admin: 'Admin', mandor: 'Mandor' };
   const DEAL = ['berjalan', 'selesai', 'komplain'];
   const SLEMAN = [-7.7156, 110.3555];
 
@@ -2440,7 +2440,6 @@
       <section class="card list">
         <div class="row"><span class="grow"><span class="t16 b">Admin</span><span class="t14 sec">Survei, ubah proyek, keuangan, tim</span></span></div>
         <div class="row"><span class="grow"><span class="t16 b">Mandor</span><span class="t14 sec">Foto dan laporan. Tidak melihat nilai kontrak dan keuangan.</span></span></div>
-        <div class="row"><span class="grow"><span class="t16 b">Keluarga</span><span class="t14 sec">Melihat semua termasuk keuangan, tanpa mengubah</span></span></div>
       </section>
       ${list.map(u => `<section class="card stack" data-u="${esc(u.id)}">
         <div class="hello static"><span class="avatar">${initial(u.full_name || u.email)}</span><span class="grow"><span class="t16 b">${esc(u.full_name || u.email)}${u.id === state.user.id ? ' (akun ini)' : ''}</span><span class="t14 sec">${esc(u.email || '')}</span></span></div>
@@ -2449,7 +2448,7 @@
           <div class="seg" role="radiogroup" aria-label="Peran">${Object.entries(ROLES).map(([k, l]) => `<button type="button" role="radio" aria-checked="${u.role === k}" data-role="${k}" ${u.id === state.user.id ? 'disabled' : ''}>${l}</button>`).join('')}</div>
           <button class="btn soft block" data-save>Simpan</button>`}
       </section>`).join('')}
-      <div class="note demo">${icon('info')}<p>${demo ? 'Di mode demo anggota tidak bisa ditambah.' : 'Anggota baru ditambahkan di dashboard Supabase: Authentication → Users → Add user, centang Auto Confirm. Anggota baru otomatis berperan Keluarga.'}</p></div>
+      <div class="note demo">${icon('info')}<p>${demo ? 'Di mode demo anggota tidak bisa ditambah.' : 'Anggota baru ditambahkan di dashboard Supabase: Authentication → Users → Add user, centang Auto Confirm. Anggota baru otomatis berperan Mandor.'}</p></div>
     </div>`);
     $$('[data-u]').forEach(card => {
       let role = (list.find(x => x.id === card.dataset.u) || {}).role;

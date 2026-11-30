@@ -6,7 +6,7 @@
      laporan proyek siap cetak/PDF, laporan keuangan per periode, dan tim.
    - Lapisan data dipakai bersama aplikasi HP (../js/store.js): Supabase atau
      mode demo, dengan aturan akses yang sama (Admin penuh; Mandor mencatat
-     laporan, foto, pembelian, dan status material; Keluarga hanya melihat).
+     laporan, foto, pembelian, dan status material).
    - Mandor: nilai kontrak & pembayaran tidak pernah diambil (RLS menolak);
      pembelian yang terlihat hanya yang dicatatnya sendiri.
    Catatan: kondisi(), SHAPES, financeIndex(), fungsi dokumentasi foto
@@ -28,7 +28,7 @@
   const EXP_CAT = { material: 'Material', alat: 'Alat', bbm: 'BBM', upah: 'Upah', konsumsi: 'Konsumsi', transport: 'Transport', lainnya: 'Lainnya' };
   const PAY_METHOD = { tunai: 'Tunai', transfer: 'Transfer' };
   const FUND = { kas: 'Kas', pribadi: 'Uang pribadi', kasbon: 'Kasbon' };
-  const ROLES = { admin: 'Admin', mandor: 'Mandor', viewer: 'Keluarga' };
+  const ROLES = { admin: 'Admin', mandor: 'Mandor' };
   const DEAL = ['berjalan', 'selesai', 'komplain'];
   const SLEMAN = [-7.7156, 110.3555];
   const CO_KEY = 'efata_dash_company';
@@ -735,7 +735,7 @@
     if (legacy) { history.replaceState(null, '', projHash(legacy)); ({ page, id } = parseHash()); }
     if (!PAGES.some(p => p.key === page) && page !== 'cetak') { page = ''; history.replaceState(null, '', '#/'); }
     if (page === 'keuangan' && !can.seeFinance()) {
-      toast('Menu Keuangan hanya untuk Admin dan Keluarga');
+      toast('Menu Keuangan hanya untuk Admin');
       history.replaceState(null, '', '#/');
       page = '';
     }
@@ -2634,7 +2634,7 @@
             <td class="nw">${esc(fmtDate(u.created_at))}</td>
             <td><button class="btn outline sm" data-us>Simpan</button></td>
           </tr>`).join('')}</tbody></table></div>
-        <div class="legend t14"><span><b>Admin</b>: kendali penuh</span><span><b>Mandor</b>: laporan, foto, pembelian, status material; tanpa nilai kontrak</span><span><b>Keluarga</b>: melihat semua termasuk keuangan</span></div>
+        <div class="legend t14"><span><b>Admin</b>: kendali penuh</span><span><b>Mandor</b>: laporan, foto, pembelian, status material; tanpa nilai kontrak</span></div>
         ${D.mode === 'demo' ? '<p class="t14 sec">Mode demo: perubahan tim tidak bisa disimpan.</p>' : ''}
       </section>
     </div>`;
@@ -2871,7 +2871,7 @@
   }
 
   function pagePrintFinance(v, qs) {
-    if (!can.seeFinance()) { v.innerHTML = '<p class="empty">Laporan keuangan hanya untuk Admin dan Keluarga.</p>'; return; }
+    if (!can.seeFinance()) { v.innerHTML = '<p class="empty">Laporan keuangan hanya untuk Admin.</p>'; return; }
     const o = { from: qs.get('dari') || '', to: qs.get('sampai') || '', kind: qs.get('jenis') || '', project: qs.get('proyek') || '', company: state.company };
     const label = qs.get('label') || periodRange('pilih', o.from, o.to).label;
     document.title = `Laporan keuangan ${label}`;

@@ -1,6 +1,6 @@
 /* Service worker: menyimpan tampilan aplikasi di HP supaya tetap bisa dibuka tanpa sinyal.
    Naikkan VERSION setiap kali file aplikasi diubah. */
-const VERSION = 'efata-ops-v17';
+const VERSION = 'efata-ops-v18';
 // Foto proyek disimpan terpisah dan TIDAK dihapus saat VERSION naik.
 // File foto tidak pernah berubah, jadi kuncinya alamat file tanpa token (?token=…).
 const PHOTOS = 'efata-photos';

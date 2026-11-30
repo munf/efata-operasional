@@ -16,7 +16,7 @@ create table if not exists public.profiles (
   id          uuid primary key references auth.users(id) on delete cascade,
   email       text,
   full_name   text not null default '',
-  role        text not null default 'viewer' check (role in ('admin','mandor','viewer')),
+  role        text not null default 'mandor' check (role in ('admin','mandor','viewer')),
   created_at  timestamptz not null default now()
 );
 
@@ -25,7 +25,7 @@ language sql stable security definer set search_path = public as $$
   select role from public.profiles where id = auth.uid()
 $$;
 
--- Setiap user baru otomatis dapat profil. User PERTAMA otomatis jadi admin.
+-- Setiap user baru otomatis dapat profil (peran Mandor). User PERTAMA otomatis jadi admin.
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -34,7 +34,7 @@ begin
     new.id,
     new.email,
     coalesce(new.raw_user_meta_data->>'full_name', split_part(new.email, '@', 1)),
-    case when exists (select 1 from public.profiles) then 'viewer' else 'admin' end
+    case when exists (select 1 from public.profiles) then 'mandor' else 'admin' end
   );
   return new;
 end $$;
