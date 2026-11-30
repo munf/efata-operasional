@@ -1,5 +1,7 @@
 # Operasional Proyek — Efata Group
 
+> **Untuk agen AI dan pemilik baru:** mulai dari [`CLAUDE.md`](CLAUDE.md) (gambaran lengkap sistem, termasuk aplikasi Android native di `mobile/`) dan [`docs/SERAH-TERIMA.md`](docs/SERAH-TERIMA.md) (langkah pemindahan akun).
+
 Aplikasi web untuk mencatat survei lokasi, foto, laporan lapangan, komplain, dan keuangan
 proyek. Bisa dipasang di HP seperti aplikasi biasa dan **tetap bisa dipakai tanpa sinyal**.
 
@@ -71,7 +73,6 @@ Aturan desain mengikuti referensi *Synt Eel App Redesign*:
 |---|---|
 | Admin | Semua: survei, ubah proyek, keuangan, kelola tim |
 | Mandor | Lihat proyek, tambah foto dan laporan harian / komplain, dan **catat pembelian dengan foto struk**. Mandor hanya melihat pembelian yang dicatatnya sendiri dan tidak bisa mengubah atau menghapusnya. **Tidak bisa melihat nilai kontrak dan keuangan.** Ini dikunci di database, bukan hanya disembunyikan di layar. |
-| Keluarga | Lihat semua termasuk keuangan, tanpa bisa mengubah |
 
 ## Dashboard laptop
 
@@ -129,7 +130,6 @@ Menambah data masuk antrean seperti di aplikasi HP (aman saat internet putus). *
 |---|---|
 | Admin | Semuanya: proyek, tahap, nilai kontrak, pembayaran, pembelian, laporan, foto, material, tim; mengubah dan menghapus |
 | Mandor | Melihat proyek, dokumentasi, linimasa, laporan, material **tanpa angka uang**; mencatat laporan, komplain, foto, pembelian (melihat pembelian sendiri), dan mengganti status material |
-| Keluarga | Melihat semua termasuk keuangan dan laporan cetak; tidak bisa mengubah |
 
 **Membuka dashboard**: jalankan `serve.ps1` seperti di langkah 1, lalu buka <http://localhost:8080/dashboard/>.
 Karena satu alamat dengan aplikasi HP, data demo dan login di browser yang sama ikut sama.
@@ -147,7 +147,7 @@ powershell -ExecutionPolicy Bypass -File serve.ps1
 ```
 
 Lalu buka <http://localhost:8080> (aplikasi HP) atau <http://localhost:8080/dashboard/> (dashboard laptop)
-dan pilih peran (Admin / Mandor / Keluarga). Bila port 8080 sudah terpakai, jalankan dengan `-Port 8090`.
+dan pilih peran (Admin / Mandor). Bila port 8080 sudah terpakai, jalankan dengan `-Port 8090`.
 
 ## 2. Menyiapkan database (sekali saja, ±15 menit)
 
@@ -222,7 +222,7 @@ Saat pertama kali menekan **Ambil lokasi GPS**, izinkan akses lokasi.
 
 1. Di Supabase: **Authentication → Users → Add user**. Isi email dan kata sandi, lalu centang *Auto Confirm User*.
 2. Beri tahu anggota tersebut email dan kata sandinya.
-3. Di aplikasi: menu **Akun → Tim dan peran**. Atur nama dan perannya (anggota baru otomatis berperan *Keluarga*).
+3. Di aplikasi: menu **Akun → Tim dan peran**. Atur nama dan perannya (anggota baru otomatis berperan *Mandor*).
 
 ## Catatan mode offline
 
