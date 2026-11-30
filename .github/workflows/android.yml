@@ -94,14 +94,14 @@ jobs:
           MANDOR_EMAIL: ${{ secrets.MANDOR_EMAIL }}
           MANDOR_PASSWORD: ${{ secrets.MANDOR_PASSWORD }}
         run: |
-          flutter build apk --release --build-number=$((100 + ${{ github.run_number }})) --build-name=2.0.${{ github.run_number }} \
+          flutter build apk --release --build-number=$((100 + ${{ github.run_number }})) --build-name=2.1.${{ github.run_number }} \
             --dart-define=MANDOR_EMAIL="$(printf '%s' "$MANDOR_EMAIL" | tr -d '\r\n ')" \
             --dart-define=MANDOR_PASSWORD="$(printf '%s' "$MANDOR_PASSWORD" | tr -d '\r\n')"
 
       - name: Beri nama APK
         run: |
           mkdir -p out
-          cp build/app/outputs/flutter-apk/app-release.apk "out/Efata-Ops-2.0.${{ github.run_number }}-${SIGNED}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "out/Efata-Ops-2.1.${{ github.run_number }}-${SIGNED}.apk"
           ls -la out
 
       - uses: actions/upload-artifact@v4
@@ -113,7 +113,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
-          name: Efata Ops 2.0.${{ github.run_number }} (${{ env.SIGNED }})
+          name: Efata Ops 2.1.${{ github.run_number }} (${{ env.SIGNED }})
           target_commitish: ${{ github.sha }}
           files: mobile/out/*.apk
           body: |
